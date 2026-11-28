@@ -48,6 +48,7 @@ try {
 }
 
 let pararDeOuvirSnapshot = null;
+let pararDeOuvirHolerite = null;
 
 function referenciaDoUsuario(uid) {
   // Coleção exclusiva deste app — cada app da mesma conta Firebase
@@ -91,6 +92,15 @@ window.CloudSync = {
     pararDeOuvirSnapshot = onSnapshot(referenciaDoUsuario(uid), (snap) => {
       if (snap.exists()) callback(snap.data());
     });
+  },
+
+  // Lê (só leitura) o resumo que o app Holerite grava em cardholerite_usuarios/{uid}.
+  ouvirHolerite(uid, callback, aoFalhar) {
+    if (pararDeOuvirHolerite) pararDeOuvirHolerite();
+    pararDeOuvirHolerite = onSnapshot(doc(db, "cardholerite_usuarios", uid), (snap) => {
+      const d = snap.exists() ? snap.data() : null;
+      callback(d && d.resumo ? d.resumo : null);
+    }, (erro) => { if (aoFalhar) aoFalhar(erro); });
   },
 
   pararDeOuvir() {

@@ -152,7 +152,7 @@
     font-family:var(--font-display);font-weight:600;font-size:14.5px;
   }
   details.collapsible summary::-webkit-details-marker{display:none;}
-  details.collapsible summary .material-symbols-outlined:first-child{color:var(--green-600);font-size:19px;}
+  details.collapsible summary > .material-symbols-outlined:first-child{color:var(--green-600);font-size:19px;}
   details.collapsible summary .chev{margin-left:auto;transition:transform .2s;color:var(--ink-soft);}
   details.collapsible[open] summary .chev{transform:rotate(180deg);}
   details.collapsible summary .count{
@@ -220,6 +220,22 @@
   .icon-sm-btn.danger{background:rgba(217,95,95,.12);color:var(--red-ink);}
 
   .empty{text-align:center;padding:26px 12px;color:var(--ink-soft);}
+  /* Card "Do Holerite" na Renda */
+  .hol-card{margin-top:4px;padding:14px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);}
+  .hol-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;}
+  .hol-head .material-symbols-outlined{font-size:19px;color:var(--green-600);}
+  .hol-head small{margin-left:auto;font-weight:500;font-size:12px;color:var(--ink-soft);}
+  .hol-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+  .hol-cell{background:var(--surface);border-radius:12px;padding:10px 12px;min-width:0;}
+  .hol-cell .lb{display:block;font-size:11.5px;color:var(--ink-soft);}
+  .hol-cell .vl{display:block;font-family:var(--font-mono);font-weight:600;font-size:14.5px;margin-top:2px;}
+  .hol-cell .df{display:block;font-size:11.5px;margin-top:2px;color:var(--ink-soft);}
+  .hol-cell .df.muda{color:#a9760a;}
+  [data-theme="dark"] .hol-cell .df.muda{color:var(--yellow-400);}
+  .hol-ok{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;min-height:40px;font-size:13px;font-weight:600;color:var(--green-600);}
+  .hol-ok .material-symbols-outlined{font-size:18px;}
+  .hol-card .btn{width:100%;margin-top:12px;min-height:44px;}
+  .hol-erro{margin-top:10px;font-size:12px;color:var(--ink-soft);}
   .empty .material-symbols-outlined{font-size:30px;opacity:.5;display:block;margin:0 auto 8px;}
   .empty p{margin:0;font-size:13.5px;}
 
@@ -662,6 +678,7 @@ details.collapsible:not([open]):is(#detQuinzena,#detCategoria) summary .sum-badg
       <details class="card collapsible" id="detRenda">
         <summary><span class="material-symbols-outlined">trending_up</span>Renda<span class="count" id="rendaCount">0</span><span class="count sum-badge income" id="rendaSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="rendaForm" aria-label="Adicionar renda"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body">
+          <div id="holCard" class="hol-card" style="display:none"></div>
           <div id="rendaList" style="margin-top:12px;"></div>
           <div id="rendaEmpty" class="empty">
             <span class="material-symbols-outlined">payments</span>
@@ -913,7 +930,6 @@ function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(
 function brl(n){ n = Number(n)||0; return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
 function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s??''; return d.innerHTML; }
 
-
 /* ============ Tema ============ */
 function applyTheme(t){
   document.body.setAttribute('data-theme', t);
@@ -1110,6 +1126,92 @@ document.getElementById('dashNextMonth').addEventListener('click', ()=>{
   currentDate.setDate(1); currentDate.setMonth(currentDate.getMonth()+1); renderGastos(); renderDashboard();
 });
 
+/* ============ Integração com o app Holerite (só leitura) ============ */
+// O Holerite grava em cardholerite_usuarios/{uid} o campo "resumo":
+// { mes, adiantamento, liquido, atualizadoEm }. Aqui só LEMOS; nada é gravado lá.
+// A renda do mês só muda quando você toca em "Atualizar renda".
+let holeriteResumo = null;
+let holeriteErro = '';
+function lerHoleriteLocal(){
+  try{ return JSON.parse(localStorage.getItem('holerite_resumo_v1')||'null'); }catch(e){ return null; }
+}
+function maisRecente(a,b){
+  if(!a) return b||null; if(!b) return a;
+  return Number(b.atualizadoEm||0) > Number(a.atualizadoEm||0) ? b : a;
+}
+function holeriteAtual(){ return maisRecente(holeriteResumo, lerHoleriteLocal()); }
+
+// Acha a renda do mês que corresponde a cada parte do holerite
+function acharRendaHolerite(lista, tipo){
+  const marcada = lista.find(r=>r.origem==='holerite-'+tipo);
+  if(marcada) return marcada;
+  const dia = r => r.data ? Number(r.data.split('-')[2]) : 0;
+  if(tipo==='adiantamento'){
+    return lista.find(r=>/vale|adiant/i.test(r.desc||'')) || lista.find(r=>dia(r)===15) || null;
+  }
+  return lista.find(r=>/pagamento|sal[aá]rio|l[ií]quido/i.test(r.desc||'')) || lista.find(r=>dia(r)>=28) || null;
+}
+function partesHolerite(h){
+  const p = [];
+  if(Number(h.adiantamento)>0) p.push({tipo:'adiantamento', nome:'Adiantamento', quando:'dia 15', valor:Number(h.adiantamento)});
+  if(Number(h.liquido)>0) p.push({tipo:'liquido', nome:'Líquido', quando:'dia 30', valor:Number(h.liquido)});
+  return p;
+}
+
+function renderHolerite(){
+  const box = document.getElementById('holCard');
+  if(!box) return;
+  const h = holeriteAtual();
+  if(!h){ box.style.display = holeriteErro ? 'block' : 'none';
+    box.innerHTML = holeriteErro ? `<div class="hol-head"><span class="material-symbols-outlined">receipt_long</span>Holerite</div><div class="hol-erro">${escapeHtml(holeriteErro)}</div>` : '';
+    return; }
+  const lista = getMonthData(monthKey(currentDate)).rendas;
+  const partes = partesHolerite(h);
+  if(!partes.length){ box.style.display='none'; return; }
+  let pendente = false;
+  const cells = partes.map(p=>{
+    const atual = acharRendaHolerite(lista, p.tipo);
+    const igual = atual && Math.abs(Number(atual.valor||0)-p.valor) < 0.01;
+    if(!igual) pendente = true;
+    const df = igual ? '<span class="df">igual à renda</span>'
+      : atual ? `<span class="df muda">hoje: ${brl(atual.valor)}</span>`
+      : '<span class="df muda">ainda não lançado</span>';
+    return `<div class="hol-cell"><span class="lb">${p.nome} · ${p.quando}</span><span class="vl">${brl(p.valor)}</span>${df}</div>`;
+  }).join('');
+  const quando = h.atualizadoEm ? new Date(h.atualizadoEm).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : '';
+  box.style.display = 'block';
+  box.innerHTML = `<div class="hol-head"><span class="material-symbols-outlined">receipt_long</span>Do Holerite${quando?`<small>calculado em ${quando}</small>`:''}</div>
+    <div class="hol-grid">${cells}</div>
+    ${pendente
+      ? `<button type="button" class="btn btn-primary" id="holAplicar"><span class="material-symbols-outlined">sync</span>Atualizar renda de ${MONTHS[currentDate.getMonth()].toLowerCase()}</button>`
+      : `<div class="hol-ok"><span class="material-symbols-outlined">check_circle</span>Renda do mês igual ao Holerite</div>`}`;
+  const bt = document.getElementById('holAplicar');
+  if(bt) bt.addEventListener('click', aplicarHolerite);
+}
+
+function aplicarHolerite(){
+  const h = holeriteAtual(); if(!h) return;
+  const key = monthKey(currentDate);
+  const lista = getMonthData(key).rendas;
+  const [y,m] = key.split('-').map(Number);
+  const ultimoDia = new Date(y, m, 0).getDate();
+  partesHolerite(h).forEach(p=>{
+    const item = acharRendaHolerite(lista, p.tipo);
+    if(item){ item.valor = p.valor; item.origem = 'holerite-'+p.tipo; }
+    else {
+      const dia = p.tipo==='adiantamento' ? 15 : Math.min(30, ultimoDia);
+      lista.push({id:uid(), desc: p.tipo==='adiantamento' ? 'Vale dia 15' : 'Pagamento dia 30', valor:p.valor,
+        data: key+'-'+String(dia).padStart(2,'0'), origem:'holerite-'+p.tipo});
+    }
+  });
+  lockMonth(key);
+  save();
+  renderGastos(); renderDashboard();
+}
+
+// Atualiza quando o Holerite grava neste aparelho/navegador (mesmo site)
+window.addEventListener('storage', e=>{ if(e.key==='holerite_resumo_v1') renderHolerite(); });
+
 function renderGastos(){
   const key = monthKey(currentDate);
   document.getElementById('monthLabel').textContent = monthLabelFor(currentDate);
@@ -1156,6 +1258,8 @@ function renderGastos(){
       item.data
     ));
   });
+
+  renderHolerite();
 
   const gl = document.getElementById('gastoList');
   gl.innerHTML='';
@@ -1730,8 +1834,16 @@ function wireCloudSync(){
       processarParcelasAutomaticas();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderGastos(); renderCartoes(); renderOutras(); renderDashboard();
+      if(window.CloudSync.ouvirHolerite){
+        window.CloudSync.ouvirHolerite(user.uid, r=>{ holeriteResumo = r; holeriteErro = ''; renderHolerite(); },
+          err=>{ holeriteErro = err && err.code==='permission-denied'
+            ? 'Sem permissão para ler o Holerite (ajustar a regra de cardholerite_usuarios no Firestore).'
+            : 'Não consegui ler o Holerite agora.'; renderHolerite(); });
+      }
     } else {
       currentUser = null;
+      holeriteResumo = null; holeriteErro = '';
+      renderHolerite();
       showLoggedOut();
     }
   });
