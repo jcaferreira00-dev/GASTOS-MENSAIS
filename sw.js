@@ -8,7 +8,7 @@
 // Ao publicar, suba CACHE_VERSION para limpar o cache antigo dos aparelhos.
 // =====================================================
 
-const CACHE_VERSION = 'v19';
+const CACHE_VERSION = 'v20';
 const CACHE_NAME = 'gestao-financeira-' + CACHE_VERSION;
 
 const APP_SHELL = [
