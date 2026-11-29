@@ -723,6 +723,63 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
 .tema-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface-2);border-radius:14px;padding:4px;margin-bottom:4px;}
 .tema-seg button{height:40px;border:0;border-radius:11px;background:transparent;font:600 14px var(--font-body);color:var(--ink-soft);cursor:pointer;}
 .tema-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1);}
+
+/* ================= PC: tela inteira, menu lateral, colunas simétricas ================= */
+.dcol{display:contents;}
+@media (min-width:1024px){
+  .topbar,.topbar.shrink{padding:22px 32px 16px !important;}
+  .shell{max-width:none;margin:0;padding:0 32px 40px;gap:24px;align-items:flex-start;}
+  .sidenav{width:236px;min-height:0;position:sticky;top:16px;padding:8px;gap:4px;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);}
+  .sidenav button{min-height:46px;padding:0 14px;border-radius:13px;font-size:14.5px;color:var(--ink);gap:12px;}
+  .sidenav button .material-symbols-outlined{font-size:21px;color:var(--ink-soft);}
+  .sidenav button.active{background:var(--accent);color:#fff;}
+  .sidenav button.active .material-symbols-outlined{color:#fff;}
+  main{padding:0 !important;}
+  /* resumo */
+  .dash-hero{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);column-gap:28px;row-gap:14px;align-items:center;padding:22px 26px !important;margin-bottom:8px !important;}
+  .dash-hero .hero-month{grid-column:1;}
+  .dash-hero .hero-saldo{grid-column:1;}
+  .dash-hero .hero-saldo .value{font-size:40px;}
+  .dash-hero > div:nth-child(3){grid-column:1;}
+  .dash-hero .hero-minis{grid-column:2;grid-row:1/4;gap:12px;align-self:center;}
+  .dash-hero .hero-mini{padding:14px 16px;border-radius:14px;}
+  .dash-hero .hero-mini label{font-size:12.5px;}
+  .dash-hero .hero-mini .value{font-size:18px;margin-top:3px;}
+  .dcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start;}
+  .dcol{display:block;min-width:0;}
+  .dcol > h2.section-title:first-child{margin-top:20px !important;}
+  .bill-status{gap:12px;}
+  /* gastos: renda e gastos lado a lado */
+  #tab-gastos.active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;align-items:start;}
+  #tab-gastos > .month-switch,#tab-gastos > .stat-grid,#tab-gastos > .progress-track{grid-column:1/-1;}
+  #tab-gastos > details{margin-top:0;min-width:0;}
+  .stat-grid{gap:12px;}
+  /* dívidas: cartões e outras dívidas juntos */
+  #tab-dividas.active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;align-items:start;}
+  #tab-dividas .segmented{display:none;}
+  #tab-dividas .sub-panel{display:block;min-width:0;}
+  .bs,.sidenav button,summary,.icon-btn{cursor:pointer;}
+  .bs:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));}
+  /* janelas: tela cheia, coluna central */
+  #formSheet,#toolsModal{align-items:stretch !important;}
+  #formSheet .modal,#toolsModal .modal{max-width:none;max-height:none;height:100%;border-radius:0 !important;box-shadow:none;overflow-x:hidden;
+    padding:0 max(32px,calc((100% - 640px)/2)) 0;display:flex;flex-direction:column;}
+  #formSheet .sheet-grab{display:none;}
+  #formSheet .modal-head,#toolsModal .modal-head{position:relative;flex:none;margin:0 0 20px;padding:22px 0 16px;}
+  #formSheet .modal-head::after,#toolsModal .modal-head::after,#formSheet .form-actions::before{content:"";position:absolute;left:-100vw;right:-100vw;height:1px;background:var(--line);}
+  #formSheet .modal-head::after,#toolsModal .modal-head::after{bottom:0;}
+  #formSheet .modal-head h3,#toolsModal .modal-head h3{font-size:22px;}
+  #formSheet .sheet-close,#closeTools{width:44px !important;height:44px !important;border-radius:14px !important;}
+  #formSheet .add-form.open{flex:1;display:flex !important;flex-direction:column;gap:12px;}
+  #formSheet .form-actions{position:sticky;bottom:0;margin-top:auto !important;grid-template-columns:repeat(2,200px) !important;justify-content:end;padding:14px 0 18px;background:var(--surface);}
+  #formSheet .form-actions::before{top:0;}
+  #toolsModal .modal{padding-bottom:32px;}
+  /* confirmação: caixa central */
+  #cfOverlay{align-items:center !important;}
+  #cfOverlay .modal{max-width:440px;border-radius:24px !important;padding:28px 24px 20px;}
+  #cfOverlay .modal::before{display:none;}
+  #avisoToast{bottom:28px;}
+}
 </style>
 </head>
 <body data-theme="light">
@@ -779,6 +836,7 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
         </div>
       </div>
 
+      <div class="dcols"><div class="dcol">
       <h2 class="section-title" style="margin-top:2px;"><span class="material-symbols-outlined">fact_check</span>Contas do mês</h2>
       <div class="bill-status">
         <button type="button" class="bs atrasado" data-filtro="atrasado"><span class="bs-top"><span class="material-symbols-outlined">error</span>Atrasadas</span><span class="bs-n" id="bsAtrasadoN">0</span><span class="value" id="bsAtrasadoV">R$ 0,00</span></button>
@@ -795,6 +853,7 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
         <div class="details-body" id="dashQuinzenaCard"></div>
       </details>
 
+      </div><div class="dcol">
       <h2 class="section-title"><span class="material-symbols-outlined">bar_chart</span>Gastos por categoria</h2>
       <details class="card collapsible" id="detCategoria">
         <summary><span class="material-symbols-outlined">bar_chart</span>Ver por categoria<span class="count sum-badge expense" id="dashCategoriaSum">R$ 0,00</span><span class="material-symbols-outlined chev">expand_more</span></summary>
@@ -816,6 +875,7 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
 
       <h2 class="section-title"><span class="material-symbols-outlined">receipt</span>Outras dívidas</h2>
       <div id="dashOutrasCard"></div>
+      </div></div>
     </section>
 
 
