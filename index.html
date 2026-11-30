@@ -1658,8 +1658,8 @@ function fechDados(key){
   const inv = Number(f.investido||0);
   const fechado = ini!=null && fim!=null;
   return { renda, gastos, sobra: renda-gastos, ini, fim, inv, fechado,
-    sem: fechado ? Math.round((renda-gastos-inv-(fim-ini))*100)/100 : null,
-    itens: f.itens||[], origem: f.origem||'', obs: f.obs||'' };
+    sem: fechado && !f.ignorar ? Math.round((renda-gastos-inv-(fim-ini))*100)/100 : null,
+    ignorar: !!f.ignorar, itens: f.itens||[], origem: f.origem||'', obs: f.obs||'' };
 }
 // O saldo real do fim do mês inclui o salário do dia 30 (que pela sua regra é do mês seguinte)
 // e já desconta as contas do mês seguinte pagas adiantado. Para fechar o mês, os dois voltam:
@@ -1673,7 +1673,7 @@ function fechAjustes(key){
 function mediaSemRegistro(ate, n){
   const v = [];
   for(const k of Object.keys(state.gastos).filter(k=>k<ate).sort().reverse()){
-    const x = fechDados(k); if(x && x.fechado) v.push(x.sem);
+    const x = fechDados(k); if(x && x.fechado && !x.ignorar) v.push(x.sem);
     if(v.length >= (n||3)) break;
   }
   return v.length ? { m: v.reduce((a,b)=>a+b,0)/v.length, n: v.length } : null;
@@ -1685,7 +1685,13 @@ function renderFechamento(){
   const badge = document.getElementById('fechBadge');
   const cel = (lb, v, cls, extra) => `<div class="hol-cell${extra?' '+extra:''}"><span class="lb">${lb}</span><span class="vl${cls?' '+cls:''}">${v}</span></div>`;
   let h = '';
-  if(x.fechado){
+  if(x.fechado && x.ignorar){
+    // mês de transição: dinheiro de fora do Contas entrou e saiu (ex.: resgate do consórcio); não entra na média
+    badge.textContent = 'transição'; badge.className = 'count sum-badge';
+    h += `<div class="fech-grid">${cel('Sobra pelo app', brl(x.sobra))}${cel('Variação do saldo', brl(x.fim-x.ini))}${cel('Saldo no início', brl(x.ini))}${cel('Saldo no fim', brl(x.fim))}
+      ${cel('Mês de transição', 'fora da média', '', 'dest')}</div>
+      <p class="fech-nota">${x.obs ? escapeHtml(x.obs)+' ' : ''}Os saldos ficam registrados e o fim de ${nomeMes} vale como início de ${fechAjustes(key).prox}.${fAj(key)}</p>`;
+  } else if(x.fechado){
     badge.textContent = x.sem > 0 ? '− '+brl(x.sem) : brl(Math.abs(x.sem));
     badge.className = 'count sum-badge ' + (x.sem > 0 ? 'debt' : 'income');
     h += `<div class="fech-grid">${cel('Sobra pelo app', brl(x.sobra))}${cel('Investido no mês', brl(x.inv))}${cel('Saldo no início', brl(x.ini))}${cel('Saldo no fim', brl(x.fim))}
