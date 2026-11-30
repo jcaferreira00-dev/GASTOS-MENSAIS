@@ -653,6 +653,19 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
 .month-switch{border-radius:20px;}
 .month-switch button{width:44px;height:44px;}
 
+/* cabeçalho das listas (Renda, Gastos, Cartões, Dívidas): valor com largura fixa,
+   "+" e seta sempre na mesma coluna à direita, sem estourar a margem do card */
+details.collapsible summary{gap:8px;}
+details.collapsible summary > *{flex:none;}
+details.collapsible summary .sum-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+details.collapsible:not([open]):has(.sum-add) summary .sum-badge{font-size:14px;padding:5px 8px;min-width:118px;text-align:center;box-sizing:border-box;}
+details.collapsible summary .chev{width:24px;text-align:center;}
+@media (max-width:520px){ details.collapsible summary .sum-extra{display:none;} }
+@media (max-width:380px){
+  details.collapsible summary{gap:6px;}
+  details.collapsible:not([open]):has(.sum-add) summary .sum-badge{font-size:13px;padding:5px 6px;min-width:106px;}
+}
+
 /* lançamentos: ações discretas */
 .icon-sm-btn{width:40px;height:40px;background:transparent;color:var(--ink-soft);border-radius:12px;}
 .icon-sm-btn.danger{background:transparent;color:var(--red-ink);opacity:.85;}
@@ -901,7 +914,7 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
       </div>
 
       <details class="card collapsible" id="detRenda" open>
-        <summary><span class="material-symbols-outlined">trending_up</span>Renda<span class="count" id="rendaCount">0</span><span class="count sum-badge income" id="rendaSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="rendaForm" aria-label="Adicionar renda"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
+        <summary><span class="material-symbols-outlined">trending_up</span><span class="sum-title">Renda</span><span class="count" id="rendaCount">0</span><span class="count sum-badge income" id="rendaSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="rendaForm" aria-label="Adicionar renda"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body">
           <div id="holCard" class="hol-card" style="display:none"></div>
           <div id="rendaList" style="margin-top:12px;"></div>
@@ -913,7 +926,7 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
       </details>
 
       <details class="card collapsible" id="detGastos" open>
-        <summary><span class="material-symbols-outlined">trending_down</span>Gastos<span class="count" id="gastoCount">0</span><span class="count sum-badge expense" id="gastoSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="gastoForm" aria-label="Adicionar gasto"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
+        <summary><span class="material-symbols-outlined">trending_down</span><span class="sum-title">Gastos</span><span class="count" id="gastoCount">0</span><span class="count sum-badge expense" id="gastoSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="gastoForm" aria-label="Adicionar gasto"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body">
           <div class="filtro-chip" id="gastoFiltroChip" style="display:none;"><span id="gastoFiltroLabel">Mostrando: atrasadas</span><button type="button" id="gastoFiltroLimpar" aria-label="Mostrar todas"><span class="material-symbols-outlined">close</span>Mostrar todas</button></div>
           <div id="gastoList" style="margin-top:12px;"></div>
@@ -935,7 +948,7 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
       <!-- Cartões -->
       <div class="sub-panel active" id="sub-cartoes">
         <details class="card collapsible" open id="detCartoes">
-          <summary><span class="material-symbols-outlined">credit_card</span>Cartões cadastrados<span class="count" id="cartoesCount">0</span><span class="count sum-badge debt" id="cartoesSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="cartaoForm" aria-label="Adicionar cartão"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
+          <summary><span class="material-symbols-outlined">credit_card</span><span class="sum-title">Cartões<span class="sum-extra"> cadastrados</span></span><span class="count" id="cartoesCount">0</span><span class="count sum-badge debt" id="cartoesSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="cartaoForm" aria-label="Adicionar cartão"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
           <div class="details-body">
             <div id="cartoesList"></div>
             <div id="cartoesEmpty" class="empty">
@@ -949,7 +962,7 @@ details.collapsible:not([open]) summary .sum-badge.income{background:var(--accen
       <!-- Outras dívidas -->
       <div class="sub-panel" id="sub-outras">
         <details class="card collapsible" open id="detOutras">
-          <summary><span class="material-symbols-outlined">receipt</span>Dívidas cadastradas<span class="count" id="outrasCount">0</span><span class="count sum-badge debt" id="outrasSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="outraForm" aria-label="Adicionar dívida"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
+          <summary><span class="material-symbols-outlined">receipt</span><span class="sum-title">Dívidas<span class="sum-extra"> cadastradas</span></span><span class="count" id="outrasCount">0</span><span class="count sum-badge debt" id="outrasSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="outraForm" aria-label="Adicionar dívida"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
           <div class="details-body">
             <div id="outrasList"></div>
             <div id="outrasEmpty" class="empty">
