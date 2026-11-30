@@ -1775,6 +1775,7 @@ document.getElementById('cartaoForm').addEventListener('submit', e=>{
 function mesAtualStr(){ const h=new Date(); return h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0'); }
 function saldoQuitacao(d){
   if(d.saldoDevedor && d.saldoEm === mesAtualStr()) return Number(d.saldoDevedor);
+  if(d.base === 'saldo') return Math.max(0, Number(d.total||0)-Number(d.pago||0));   // "Restante" já é o saldo devedor
   const n = Number(d.prazo||0), p = Number(d.parcela||0), a = Number(d.juros||0)/100;
   if(n>0 && p>0 && a>0){ const i = Math.pow(1+a,1/12)-1; return p*(1-Math.pow(1+i,-n))/i; }
   if(d.saldoDevedor) return Number(d.saldoDevedor);
@@ -2198,7 +2199,14 @@ function processarParcelasAutomaticas(){
       return;
     }
     if(restante<=0){ d.ultimoMes = mesAtual; return; }
-    d.pago = Math.min(Number(d.total||0), Number(d.pago||0)+Number(d.parcela||0));
+    // base "saldo" (financiamento): Total = valor financiado, Pago = quanto do saldo já foi abatido.
+    // Por mês, abate só a parte da parcela que vai para o saldo (tira seguros/taxas e os juros do mês).
+    let abate = Number(d.parcela||0);
+    if(d.base === 'saldo'){
+      const im = Number(d.juros||0)/100/12;
+      abate = Math.max(0, Number(d.parcela||0) - Number(d.encargos||0) - restante*im);
+    }
+    d.pago = Math.min(Number(d.total||0), Number(d.pago||0)+abate);
     if(d.prazo>0) d.prazo = Math.max(0, Number(d.prazo)-1);
     d.ultimoMes = mesAtual;
     mudou = true;
