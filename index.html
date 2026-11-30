@@ -1561,7 +1561,8 @@ function partesAReceber(key){
       let tot = p.parcelasTotal, pg = p.parcelasPagas;
       if(tot==null || pg==null){ tot = v>0 ? Math.round((Number(p.valorTotal)||0)/v) : 0; pg = v>0 ? Math.round(((Number(p.valorTotal)||0)-(Number(p.valorRestante)||0))/v) : 0; }
       const pagoMes = pg>0 && p.cicloMes===key;
-      if(v>0 && p.status!=='quitado' && (tot-pg>0 || pagoMes)) out.push({ id:p.id, nome:p.nome, tipo:'parcelado', valor:v, dia, recebido: pagoMes, info: (pagoMes?pg:pg+1)+'/'+tot });
+      const diaP = dia || Number((p.primeiraParcela||'').slice(8,10)) || 0;   // parcelado guarda o dia na data da 1ª parcela
+      if(v>0 && p.status!=='quitado' && (tot-pg>0 || pagoMes)) out.push({ id:p.id, nome:p.nome, tipo:'parcelado', valor:v, dia: diaP, recebido: pagoMes, info: (pagoMes?pg:pg+1)+'/'+tot });
     } else if(p.tipo==='unico'){
       const tv = Number(p.valorTotal)||0, venc = (p.vencimento||'').slice(0,7), pg = (p.pagoEm||'').slice(0,7);
       if(tv>0 && ((p.status!=='pago' && venc===key) || (p.status==='pago' && pg===key))) out.push({ id:p.id, nome:p.nome, tipo:'unico', valor:tv, dia: venc===key ? Number(p.vencimento.slice(8,10)) : 0, recebido: p.status==='pago' });
