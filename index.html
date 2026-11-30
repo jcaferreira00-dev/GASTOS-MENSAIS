@@ -1584,7 +1584,8 @@ function partesAReceber(key){
       if(tot==null || pg==null){ tot = v>0 ? Math.round((Number(p.valorTotal)||0)/v) : 0; pg = v>0 ? Math.round(((Number(p.valorTotal)||0)-(Number(p.valorRestante)||0))/v) : 0; }
       const pagoMes = pg>0 && p.cicloMes===key;
       const diaP = dia || Number((p.primeiraParcela||'').slice(8,10)) || 0;   // parcelado guarda o dia na data da 1ª parcela
-      if(v>0 && p.status!=='quitado' && (tot-pg>0 || pagoMes)) out.push({ id:p.id, nome:p.nome, tipo:'parcelado', valor:v, dia: diaP, recebido: pagoMes, info: (pagoMes?pg:pg+1)+'/'+tot });
+      // só a partir do mês da 1ª parcela
+      if(v>0 && p.status!=='quitado' && (tot-pg>0 || pagoMes) && !((p.primeiraParcela||'').slice(0,7) > key)) out.push({ id:p.id, nome:p.nome, tipo:'parcelado', valor:v, dia: diaP, recebido: pagoMes, info: (pagoMes?pg:pg+1)+'/'+tot });
     } else if(p.tipo==='unico'){
       const tv = Number(p.valorTotal)||0, venc = (p.vencimento||'').slice(0,7), pg = (p.pagoEm||'').slice(0,7);
       if(tv>0 && ((p.status!=='pago' && venc===key) || (p.status==='pago' && pg===key))) out.push({ id:p.id, nome:p.nome, tipo:'unico', valor:tv, dia: venc===key ? Number(p.vencimento.slice(8,10)) : 0, recebido: p.status==='pago' });
@@ -1593,6 +1594,14 @@ function partesAReceber(key){
   return out;
 }
 const AR_TIPO = { contrato:'contrato', mensal:'mensal', anual:'anual', parcelado:'parcela', unico:'avulso' };
+// Renda lançada à mão (sem origem) que já é a mesma do A Receber: mesmo valor e o nome da pessoa,
+// "aluguel" (contrato) ou "empréstimo" (parcelado) na descrição. Evita lançar duas vezes.
+function arManual(lista, p){
+  const n = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const pri = n(p.nome).split(/\s+/)[0];
+  return lista.find(r => !r.origem && Math.abs(Number(r.valor||0)-p.valor) < 0.01 &&
+    ((pri && pri.length > 2 && n(r.desc).includes(pri)) || (p.tipo==='contrato' && /alug/.test(n(r.desc))) || (p.tipo==='parcelado' && /emprest/.test(n(r.desc)))));
+}
 function renderAReceber(){
   const box = document.getElementById('arCard'); if(!box) return;
   const key = monthKey(currentDate), partes = partesAReceber(key);
@@ -1602,7 +1611,7 @@ function renderAReceber(){
   const lista = getMonthData(key).rendas;
   let pendente = false;
   const cells = partes.map(p=>{
-    const atual = lista.find(r=>r.origem==='areceber-'+p.id);
+    const atual = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, p);
     const igual = atual && Math.abs(Number(atual.valor||0)-p.valor) < 0.01;
     if(!igual) pendente = true;
     const df = igual ? `<span class="df">${p.recebido ? 'recebido · na renda' : 'na renda'}</span>`
@@ -1623,9 +1632,9 @@ function aplicarAReceber(){
   const lista = getMonthData(key).rendas;
   const [y,m] = key.split('-').map(Number), ultimo = new Date(y, m, 0).getDate();
   partes.forEach(p=>{
-    const item = lista.find(r=>r.origem==='areceber-'+p.id);
+    const item = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, p);
     const dia = Math.min(p.dia || 10, ultimo);
-    if(item){ item.valor = p.valor; }
+    if(item){ item.valor = p.valor; item.origem = 'areceber-'+p.id; }
     else lista.push({ id:uid(), desc: p.nome + (p.tipo==='contrato' ? ' (aluguel)' : p.tipo==='parcelado' ? ' (parcela '+(p.info||'')+')' : ''), valor:p.valor,
       data: key+'-'+String(dia).padStart(2,'0'), origem:'areceber-'+p.id });
   });
