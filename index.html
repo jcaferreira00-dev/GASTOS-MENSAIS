@@ -1075,6 +1075,10 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="field"><label>Saldo para quitar (R$)</label><input type="text" class="money-in" id="outraSaldo" inputmode="numeric" placeholder="opcional"></div>
         <div class="field"><label>Juros (% ao ano)</label><input type="text" id="outraJuros" inputmode="decimal" placeholder="opcional"></div>
       </div>
+      <div class="row-2">
+        <div class="field"><label>Dia do vencimento</label><input type="text" id="outraVencDia" inputmode="numeric" placeholder="opcional"></div>
+        <div class="field"><label>Conta fixa</label><select id="outraFixa"><option value="">Não</option><option value="1">Lançar todo mês</option></select></div>
+      </div>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary btn-block">Salvar</button>
         <button type="button" class="btn btn-ghost" data-cancel="outraForm">Cancelar</button>
@@ -1536,6 +1540,7 @@ window.addEventListener('storage', e=>{ if(e.key==='holerite_resumo_v1') renderH
 
 function renderGastos(){
   const key = monthKey(currentDate);
+  garantirContasFixas(key);
   document.getElementById('monthLabel').textContent = monthLabelFor(currentDate);
   document.getElementById('gastoPeriodo').textContent = periodoTexto(currentDate);
   const data = getMonthData(key);
@@ -1603,7 +1608,7 @@ function renderGastos(){
   if(gastoFiltro) document.getElementById('gastoFiltroLabel').textContent = `Mostrando: ${listaVisivel.length} ${FILTRO_NOMES[gastoFiltro][listaVisivel.length===1?0:1]}`;
   listaVisivel.forEach(item=>{
     gl.appendChild(renderLedgerItem(item,'expense',
-      async ()=>{ if(!(await confirmar(`Excluir a conta "${item.desc}"?`))) return; data.despesas = data.despesas.filter(x=>x.id!==item.id); lockMonth(key); save(); renderGastos(); renderDashboard(); },
+      async ()=>{ if(!(await confirmar(`Excluir a conta "${item.desc}"?`))) return; data.despesas = data.despesas.filter(x=>x.id!==item.id); if(item.dividaId){ data.semFixas = (data.semFixas||[]).concat(item.dividaId); } lockMonth(key); save(); renderGastos(); renderDashboard(); },
       item.categoria, item.status,
       async ()=>{
         const vaiPagar = item.status!=='pago';
@@ -1775,6 +1780,33 @@ function saldoQuitacao(d){
   if(d.saldoDevedor) return Number(d.saldoDevedor);
   return null;
 }
+// Dívida marcada como "conta fixa": a parcela entra sozinha nas contas a pagar de cada mês,
+// do mês em que foi marcada até a última parcela (fim = último mês processado + prazo).
+// Se você excluir a parcela de um mês, ela não volta naquele mês.
+function addMesKey(key, n){ const [y,m] = key.split('-').map(Number); const d = new Date(y, m-1+n, 1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function mesesEntre(a, b){ const [ya,ma]=a.split('-').map(Number), [yb,mb]=b.split('-').map(Number); return (yb-ya)*12+(mb-ma); }
+function garantirContasFixas(key){
+  let mudou = false;
+  (state.outras||[]).forEach(d=>{
+    if(!d.contaFixa || !(Number(d.parcela)>0) || !d.ultimoMes) return;
+    const fim = addMesKey(d.ultimoMes, Number(d.prazo||0));
+    const ini = d.fixaDesde || d.ultimoMes;
+    if(key < ini || key > fim) return;
+    const mes = getMonthData(key);
+    if((mes.semFixas||[]).includes(d.id) || mes.despesas.some(x=>x.dividaId===d.id)) return;
+    // já lançada à mão com o mesmo nome: só liga à dívida, sem repetir
+    const nrm = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    const manual = mes.despesas.find(x=>!x.dividaId && nrm(x.desc).startsWith(nrm(d.nome)));
+    if(manual){ manual.dividaId = d.id; mudou = true; return; }
+    const n = d.parcelasTotal ? Number(d.parcelasTotal) - mesesEntre(key, fim) : 0;
+    let venc = null;
+    if(d.vencDia){ const [y,m] = key.split('-').map(Number); const dia = Math.min(Number(d.vencDia), new Date(y, m, 0).getDate()); venc = key+'-'+String(dia).padStart(2,'0'); }
+    mes.despesas.push({ id:uid(), desc: d.nome + (n>0 ? ' '+n+'/'+d.parcelasTotal : ''), valor:Number(d.parcela),
+      categoria:'Empréstimos e financiamentos', status:'pendente', vencimento:venc, dividaId:d.id });
+    mes.locked = true; mudou = true;
+  });
+  if(mudou) save(false);
+}
 function terminoDivida(d){
   const n = Number(d.prazo||0); if(!n) return '';
   const h = new Date(); const f = new Date(h.getFullYear(), h.getMonth()+n, 1);
@@ -1821,6 +1853,8 @@ function renderOutras(){
         f.querySelector('#outraPrazo').value = d.prazo || '';
         f.querySelector('#outraSaldo').value = d.saldoDevedor ? fmtIn(d.saldoDevedor) : '';
         f.querySelector('#outraJuros').value = d.juros ? String(d.juros).replace('.',',') : '';
+        f.querySelector('#outraVencDia').value = d.vencDia || '';
+        f.querySelector('#outraFixa').value = d.contaFixa ? '1' : '';
       }, d.id);
     });
     btns[1].addEventListener('click', async ()=>{
@@ -1839,19 +1873,23 @@ document.getElementById('outraForm').addEventListener('submit', e=>{
   const prazo = parseInt(document.getElementById('outraPrazo').value)||0;
   const saldoDevedor = pv(document.getElementById('outraSaldo').value)||0;
   const juros = pv(document.getElementById('outraJuros').value)||0;
+  const vencDia = Math.min(31, parseInt(document.getElementById('outraVencDia').value)||0) || null;
+  const contaFixa = document.getElementById('outraFixa').value === '1';
   if(!nome || isNaN(total)) return;
   const editId = e.target.dataset.editId;
   if(editId){
     const item = state.outras.find(x=>x.id===editId);
     if(item){
       if((item.saldoDevedor||0)!==saldoDevedor) item.saldoEm = mesAtualStr();
-      item.nome=nome; item.total=total; item.pago=pago; item.parcela=parcela; item.prazo=prazo; item.saldoDevedor=saldoDevedor; item.juros=juros;
+      if(contaFixa && !item.contaFixa) item.fixaDesde = mesAtualStr();
+      item.nome=nome; item.total=total; item.pago=pago; item.parcela=parcela; item.prazo=prazo; item.saldoDevedor=saldoDevedor; item.juros=juros; item.vencDia=vencDia; item.contaFixa=contaFixa;
+      if(!item.ultimoMes) item.ultimoMes = mesAtualStr();
     }
   } else {
-    state.outras.push({id:uid(), nome, total, pago, parcela, prazo, saldoDevedor, saldoEm: saldoDevedor?mesAtualStr():'', juros});
+    state.outras.push({id:uid(), nome, total, pago, parcela, prazo, saldoDevedor, saldoEm: saldoDevedor?mesAtualStr():'', juros, vencDia, contaFixa, fixaDesde: contaFixa?mesAtualStr():'', ultimoMes: mesAtualStr()});
   }
   save(); closeForm(e.target);
-  renderOutras(); renderDashboard();
+  renderOutras(); renderGastos(); renderDashboard();
 });
 
 /* ============ Dashboard ============ */
@@ -1865,6 +1903,7 @@ function renderDashboard(){
   document.getElementById('dashMonthLabel').textContent = monthLabelFor(currentDate);
   document.getElementById('dashPeriodo').textContent = periodoTexto(currentDate);
   const key = monthKey(currentDate);
+  garantirContasFixas(key);
   const data = getMonthData(key);
   const totalRenda = data.rendas.reduce((s,i)=>s+Number(i.valor||0),0);
   const totalPago = data.despesas.filter(i=>i.status==='pago').reduce((s,i)=>s+Number(i.valor||0),0);
