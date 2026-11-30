@@ -939,6 +939,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <summary><span class="material-symbols-outlined">trending_up</span><span class="sum-title">Renda</span><span class="count" id="rendaCount">0</span><span class="count sum-badge income" id="rendaSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="rendaForm" aria-label="Adicionar renda"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body">
           <div id="holCard" class="hol-card" style="display:none"></div>
+          <div id="arCard" class="hol-card" style="display:none"></div>
           <div id="rendaList" style="margin-top:12px;"></div>
           <div id="rendaEmpty" class="empty">
             <span class="material-symbols-outlined">payments</span>
@@ -1535,6 +1536,82 @@ function aplicarHolerite(){
   renderGastos(); renderDashboard();
 }
 
+/* ============ Integração com o app A Receber (só leitura) ============ */
+// Aluguel, empréstimos e outros valores mensais que te pagam ficam no A Receber (fiado_usuarios/{uid}).
+// Aqui o card "Do A Receber" mostra o que cai neste mês e lança na renda (origem "areceber-<id>"), igual ao Holerite.
+let arNuvem = null, arErro = '';
+function arPessoas(){
+  let local = null;
+  try{ const l = JSON.parse(localStorage.getItem('caderneta_pessoas_v2')||'null'); if(Array.isArray(l)) local = { pessoas:l, updatedAt: Number(localStorage.getItem('caderneta_updatedAt_v2')||0) }; }catch(e){}
+  const n = arNuvem;
+  const r = !local ? n : !n ? local : (Number(n.updatedAt||0) >= Number(local.updatedAt||0) ? n : local);
+  return r ? r.pessoas : null;
+}
+function partesAReceber(key){
+  const P = arPessoas(); if(!P) return null;
+  const [y,m] = key.split('-').map(Number), out = [];
+  P.forEach(p=>{
+    if(!p || !p.nome) return;
+    const v = Number(p.valor)||0, dia = Number(p.diaVencimento)||0;
+    if(p.tipo==='mensal' && p.periodicidade!=='anual'){
+      if(v>0) out.push({ id:p.id, nome:p.nome, tipo: p.contrato ? 'contrato' : 'mensal', valor:v, dia, recebido: p.cicloMes===key && p.status==='pago' });
+    } else if(p.tipo==='mensal' && p.periodicidade==='anual'){
+      if(v>0 && Number(p.mesVencimento)===m) out.push({ id:p.id, nome:p.nome, tipo:'anual', valor:v, dia, recebido: p.status==='pago' });
+    } else if(p.tipo==='parcelado'){
+      let tot = p.parcelasTotal, pg = p.parcelasPagas;
+      if(tot==null || pg==null){ tot = v>0 ? Math.round((Number(p.valorTotal)||0)/v) : 0; pg = v>0 ? Math.round(((Number(p.valorTotal)||0)-(Number(p.valorRestante)||0))/v) : 0; }
+      const pagoMes = pg>0 && p.cicloMes===key;
+      if(v>0 && p.status!=='quitado' && (tot-pg>0 || pagoMes)) out.push({ id:p.id, nome:p.nome, tipo:'parcelado', valor:v, dia, recebido: pagoMes, info: (pagoMes?pg:pg+1)+'/'+tot });
+    } else if(p.tipo==='unico'){
+      const tv = Number(p.valorTotal)||0, venc = (p.vencimento||'').slice(0,7), pg = (p.pagoEm||'').slice(0,7);
+      if(tv>0 && ((p.status!=='pago' && venc===key) || (p.status==='pago' && pg===key))) out.push({ id:p.id, nome:p.nome, tipo:'unico', valor:tv, dia: venc===key ? Number(p.vencimento.slice(8,10)) : 0, recebido: p.status==='pago' });
+    }
+  });
+  return out;
+}
+const AR_TIPO = { contrato:'contrato', mensal:'mensal', anual:'anual', parcelado:'parcela', unico:'avulso' };
+function renderAReceber(){
+  const box = document.getElementById('arCard'); if(!box) return;
+  const key = monthKey(currentDate), partes = partesAReceber(key);
+  if(!partes || !partes.length){ box.style.display = arErro ? 'block' : 'none';
+    box.innerHTML = arErro ? `<div class="hol-head"><span class="material-symbols-outlined">handshake</span>A Receber</div><div class="hol-erro">${escapeHtml(arErro)}</div>` : '';
+    return; }
+  const lista = getMonthData(key).rendas;
+  let pendente = false;
+  const cells = partes.map(p=>{
+    const atual = lista.find(r=>r.origem==='areceber-'+p.id);
+    const igual = atual && Math.abs(Number(atual.valor||0)-p.valor) < 0.01;
+    if(!igual) pendente = true;
+    const df = igual ? `<span class="df">${p.recebido ? 'recebido · na renda' : 'na renda'}</span>`
+      : atual ? `<span class="df muda">hoje: ${brl(atual.valor)}</span>` : '<span class="df muda">ainda não lançado</span>';
+    return `<div class="hol-cell"><span class="lb">${escapeHtml(p.nome)} · ${AR_TIPO[p.tipo]||''}${p.info?' '+p.info:''}${p.dia?' · dia '+p.dia:''}</span><span class="vl">${brl(p.valor)}</span>${df}</div>`;
+  }).join('');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="hol-head"><span class="material-symbols-outlined">handshake</span>Do A Receber<small>aluguel, empréstimos e mensais</small></div>
+    <div class="hol-grid">${cells}</div>
+    ${pendente
+      ? `<button type="button" class="btn btn-primary" id="arAplicar"><span class="material-symbols-outlined">sync</span>Lançar na renda de ${MONTHS[currentDate.getMonth()].toLowerCase()}</button>`
+      : `<div class="hol-ok"><span class="material-symbols-outlined">check_circle</span>Renda do mês igual ao A Receber</div>`}`;
+  const bt = document.getElementById('arAplicar');
+  if(bt) bt.addEventListener('click', aplicarAReceber);
+}
+function aplicarAReceber(){
+  const key = monthKey(currentDate), partes = partesAReceber(key); if(!partes) return;
+  const lista = getMonthData(key).rendas;
+  const [y,m] = key.split('-').map(Number), ultimo = new Date(y, m, 0).getDate();
+  partes.forEach(p=>{
+    const item = lista.find(r=>r.origem==='areceber-'+p.id);
+    const dia = Math.min(p.dia || 10, ultimo);
+    if(item){ item.valor = p.valor; }
+    else lista.push({ id:uid(), desc: p.nome + (p.tipo==='contrato' ? ' (aluguel)' : p.tipo==='parcelado' ? ' (parcela '+(p.info||'')+')' : ''), valor:p.valor,
+      data: key+'-'+String(dia).padStart(2,'0'), origem:'areceber-'+p.id });
+  });
+  lockMonth(key);
+  save();
+  renderGastos(); renderDashboard();
+}
+window.addEventListener('storage', e=>{ if(e.key==='caderneta_pessoas_v2' || e.key==='caderneta_updatedAt_v2') renderAReceber(); });
+
 // Atualiza quando o Holerite grava neste aparelho/navegador (mesmo site)
 window.addEventListener('storage', e=>{ if(e.key==='holerite_resumo_v1') renderHolerite(); });
 
@@ -1587,6 +1664,7 @@ function renderGastos(){
   });
 
   renderHolerite();
+  renderAReceber();
 
   const gl = document.getElementById('gastoList');
   gl.innerHTML='';
@@ -2310,6 +2388,10 @@ function wireCloudSync(){
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderGastos(); renderCartoes(); renderOutras(); renderDashboard();
       aplicarPacoteDaUrl();   // pacote vindo por link: só depois de ter os dados da nuvem
+      if(window.CloudSync.ouvirFiado){
+        window.CloudSync.ouvirFiado(user.uid, c=>{ arNuvem = c; arErro = ''; renderAReceber(); },
+          err=>{ arErro = err && err.code==='permission-denied' ? 'Sem permissão para ler o A Receber (regra de fiado_usuarios no Firestore).' : 'Não consegui ler o A Receber agora.'; renderAReceber(); });
+      }
       if(window.CloudSync.ouvirHolerite){
         window.CloudSync.ouvirHolerite(user.uid, r=>{ holeriteResumo = r; holeriteErro = ''; renderHolerite(); },
           err=>{ holeriteErro = err && err.code==='permission-denied'

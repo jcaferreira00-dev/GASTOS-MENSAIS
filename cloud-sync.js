@@ -103,6 +103,14 @@ window.CloudSync = {
     }, (erro) => { if (aoFalhar) aoFalhar(erro); });
   },
 
+  // Lê (só leitura) as cobranças do app A Receber em fiado_usuarios/{uid} (campo "caderneta").
+  ouvirFiado(uid, callback, aoFalhar) {
+    return onSnapshot(doc(db, "fiado_usuarios", uid), (snap) => {
+      const d = snap.exists() ? snap.data() : null;
+      callback(d && d.caderneta && Array.isArray(d.caderneta.pessoas) ? d.caderneta : null);
+    }, (erro) => { if (aoFalhar) aoFalhar(erro); });
+  },
+
   pararDeOuvir() {
     if (pararDeOuvirSnapshot) {
       pararDeOuvirSnapshot();
