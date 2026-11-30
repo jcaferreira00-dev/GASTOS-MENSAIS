@@ -1493,12 +1493,15 @@ function acharRendaHolerite(lista, tipo){
   if(tipo==='plr') return lista.find(r=>/\bplr\b|particip/i.test(r.desc||'')) || null;
   return lista.find(r=>/pagamento|sal[aá]rio|l[ií]quido/i.test(r.desc||'')) || lista.find(r=>dia(r)>=28) || null;
 }
-function partesHolerite(h){
-  const p = [];
-  if(Number(h.adiantamento)>0) p.push({tipo:'adiantamento', nome:'Vale', quando:'dia 15', valor:Number(h.adiantamento)});
-  if(Number(h.liquido)>0) p.push({tipo:'liquido', nome:'Líquido', quando:'dia 30', valor:Number(h.liquido)});
+// Regra do João (30/11/2026): o salário que cai no dia 30 paga as contas do mês seguinte,
+// então entra na renda do mês seguinte, com data do dia 01. O vale (dia 15) fica no próprio mês;
+// férias, 13º e PLR ficam no mês da data em que caem na conta.
+function partesHolerite(h, key){
+  const p = [], mes = h.mes || null;
+  if(Number(h.adiantamento)>0 && (!mes || mes===key)) p.push({tipo:'adiantamento', nome:'Vale', quando:'dia 15', valor:Number(h.adiantamento)});
+  if(Number(h.liquido)>0 && (!mes || addMesKey(mes,1)===key)) p.push({tipo:'liquido', nome: mes ? 'Líquido de '+MONTHS[Number(mes.slice(5))-1].toLowerCase() : 'Líquido', quando:'dia 01', valor:Number(h.liquido)});
   // eventos do mês calculados no Holerite (férias, 13º, PLR), com a data em que caem na conta
-  (h.extras||[]).forEach(e=>{ if(Number(e.valor)>0) p.push({ tipo:e.tipo, nome:e.desc, quando: e.data ? e.data.slice(8,10)+'/'+e.data.slice(5,7) : '', valor:Number(e.valor), data:e.data||null }); });
+  (h.extras||[]).forEach(e=>{ if(Number(e.valor)>0 && (e.data ? e.data.slice(0,7)===key : (!mes || mes===key))) p.push({ tipo:e.tipo, nome:e.desc, quando: e.data ? e.data.slice(8,10)+'/'+e.data.slice(5,7) : '', valor:Number(e.valor), data:e.data||null }); });
   return p;
 }
 
@@ -1510,7 +1513,7 @@ function renderHolerite(){
     box.innerHTML = holeriteErro ? `<div class="hol-head"><span class="material-symbols-outlined">receipt_long</span>Holerite</div><div class="hol-erro">${escapeHtml(holeriteErro)}</div>` : '';
     return; }
   const lista = getMonthData(monthKey(currentDate)).rendas;
-  const partes = partesHolerite(h);
+  const partes = partesHolerite(h, monthKey(currentDate));
   if(!partes.length){ box.style.display='none'; return; }
   let pendente = false;
   const cells = partes.map(p=>{
@@ -1539,14 +1542,14 @@ function aplicarHolerite(){
   const lista = getMonthData(key).rendas;
   const [y,m] = key.split('-').map(Number);
   const ultimoDia = new Date(y, m, 0).getDate();
-  partesHolerite(h).forEach(p=>{
+  partesHolerite(h, key).forEach(p=>{
     const item = acharRendaHolerite(lista, p.tipo);
     if(item){ item.valor = p.valor; item.origem = 'holerite-'+p.tipo; }
     else {
-      const dia = p.tipo==='adiantamento' ? 15 : Math.min(30, ultimoDia);
+      const dia = p.tipo==='adiantamento' ? 15 : h.mes ? 1 : Math.min(30, ultimoDia);
       const extra = p.tipo!=='adiantamento' && p.tipo!=='liquido';
       const dataExtra = extra && p.data && p.data.slice(0,7)===key ? p.data : null;
-      lista.push({id:uid(), desc: p.tipo==='adiantamento' ? 'Vale dia 15' : p.tipo==='liquido' ? 'Pagamento dia 30' : p.nome, valor:p.valor,
+      lista.push({id:uid(), desc: p.tipo==='adiantamento' ? 'Vale dia 15' : p.tipo==='liquido' ? (h.mes ? 'Pagamento ('+p.nome.toLowerCase()+')' : 'Pagamento dia 30') : p.nome, valor:p.valor,
         data: dataExtra || (key+'-'+String(extra ? 15 : dia).padStart(2,'0')), origem:'holerite-'+p.tipo});
     }
   });
@@ -1682,13 +1685,13 @@ function renderFechamento(){
     const real = x.sobra - (md ? Math.max(0, md.m) : 0);
     h += `<div class="fech-grid">${cel('Sobra pelo app', brl(x.sobra))}${cel('Sem registro (média)', md ? brl(md.m) : '—', md && md.m > 0 ? 'neg' : '')}
       ${cel('Sobra realista', brl(real), real >= 0 ? 'pos' : 'neg', 'dest')}</div>
-      <p class="fech-nota">${md ? 'Sobra pelo app menos o que costuma sair sem registro (média de '+md.n+(md.n>1?' meses fechados':' mês fechado')+').' : 'Feche um mês com o saldo do Bradesco para o app aprender quanto sai sem registro.'} No último dia, informe o saldo da conta ou mande o extrato do Bradesco para o Claude.</p>`;
+      <p class="fech-nota">${md ? 'Sobra pelo app menos o que costuma sair sem registro (média de '+md.n+(md.n>1?' meses fechados':' mês fechado')+').' : 'Feche um mês com o saldo do Bradesco para o app aprender quanto sai sem registro.'} No último dia, informe o saldo da conta sem o salário do dia 30 (ele conta no mês seguinte) ou mande o extrato do Bradesco para o Claude.</p>`;
   }
   if(fechEditando){
     const f = (state.gastos[key]||{}).fechamento || {};
     const precisaIni = !(((state.gastos[addMesKey(key,-1)]||{}).fechamento||{}).saldoFim!=null);
     h += `<div class="fech-form">
-      <div class="field${precisaIni?'':' full'}"><label>Saldo no fim de ${nomeMes}</label><input type="text" id="fechFim" inputmode="decimal" placeholder="0,00" value="${f.saldoFim!=null?fmtIn(f.saldoFim):''}"></div>
+      <div class="field${precisaIni?'':' full'}"><label>Saldo no fim de ${nomeMes} (sem o salário do dia 30)</label><input type="text" id="fechFim" inputmode="decimal" placeholder="0,00" value="${f.saldoFim!=null?fmtIn(f.saldoFim):''}"></div>
       ${precisaIni ? `<div class="field"><label>Saldo no início</label><input type="text" id="fechIni" inputmode="decimal" placeholder="0,00" value="${f.saldoIni!=null?fmtIn(f.saldoIni):''}"></div>` : ''}
       <div class="field full"><label>Investido no mês (aplicações − resgates)</label><input type="text" id="fechInv" inputmode="decimal" placeholder="0,00" value="${f.investido!=null?fmtIn(f.investido):''}"></div>
       <button type="button" class="btn btn-primary" id="fechSalvar"><span class="material-symbols-outlined">check</span>Salvar fechamento</button></div>`;
