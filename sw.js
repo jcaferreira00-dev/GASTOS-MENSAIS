@@ -8,14 +8,15 @@
 // Ao publicar, suba CACHE_VERSION para limpar o cache antigo dos aparelhos.
 // =====================================================
 
-const CACHE_VERSION = 'v21';
+const CACHE_VERSION = 'v22';
 const CACHE_NAME = 'gestao-financeira-' + CACHE_VERSION;
 
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
-  './cloud-sync.js'
+  './cloud-sync.js',
+  './portao.js'
 ];
 
 // domínios que NUNCA passam pelo service worker (vão direto para a rede)

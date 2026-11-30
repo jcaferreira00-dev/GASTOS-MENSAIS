@@ -666,6 +666,16 @@ details.collapsible summary .chev{width:24px;text-align:center;}
   details.collapsible:not([open]):has(.sum-add) summary .sum-badge{font-size:13px;padding:5px 6px;min-width:106px;}
 }
 
+/* 30/11/2026: login obrigatório (portao.js) — conta só com o botão de sair */
+.conta-linha{display:flex;align-items:center;gap:10px;padding:12px;}
+.sair-sm{flex:none;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);font:600 13px var(--font-body);display:inline-flex;align-items:center;gap:5px;cursor:pointer;}
+.sair-sm .material-symbols-outlined{font-size:17px;}
+/* ao rolar: some o botão de ferramentas e o olho fica menor */
+.topbar .icon-btn{transition:width .2s ease,height .2s ease,opacity .2s ease,margin .2s ease,border-width .2s ease;}
+.topbar.shrink #toolsToggle{width:0 !important;opacity:0;margin-left:-8px;border-width:0 !important;overflow:hidden;pointer-events:none;}
+.topbar.shrink #privacyToggle{width:36px !important;height:36px !important;border-radius:11px;}
+.topbar.shrink #privacyToggle .material-symbols-outlined{font-size:19px;}
+
 /* lançamentos: ações discretas */
 .icon-sm-btn{width:40px;height:40px;background:transparent;color:var(--ink-soft);border-radius:12px;}
 .icon-sm-btn.danger{background:transparent;color:var(--red-ink);opacity:.85;}
@@ -799,6 +809,7 @@ details.collapsible summary .chev{width:24px;text-align:center;}
 </style>
 </head>
 <body data-theme="light">
+<script src="portao.js" data-titulo="Contas" data-icone="icon-192.png"></script>
 
 <div class="topbar">
   <div class="brand">
@@ -813,7 +824,7 @@ details.collapsible summary .chev{width:24px;text-align:center;}
       <span class="material-symbols-outlined">visibility</span>
     </button>
     <button class="icon-btn" id="toolsToggle" aria-label="Ferramentas">
-      <span class="material-symbols-outlined">build</span>
+      <span class="material-symbols-outlined">tune</span>
     </button>
     <button class="icon-btn" id="themeToggle" aria-label="Alternar tema">
       <span class="material-symbols-outlined">dark_mode</span>
@@ -1092,14 +1103,14 @@ details.collapsible summary .chev{width:24px;text-align:center;}
 
     <!-- Estado: logado -->
     <div id="accountLoggedIn" style="display:none;">
-      <div class="card" style="display:flex;align-items:center;gap:10px;padding:12px;">
+      <div class="card conta-linha">
         <span class="material-symbols-outlined" style="color:var(--green-600);">check_circle</span>
-        <div style="min-width:0;">
+        <div style="min-width:0;flex:1;">
           <div style="font-size:12px;color:var(--ink-soft);font-weight:600;">Conectado como</div>
           <div id="accountEmail" style="font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
         </div>
+        <button class="sair-sm" id="logoutBtn"><span class="material-symbols-outlined">logout</span>Sair</button>
       </div>
-      <button class="btn btn-ghost btn-block" id="logoutBtn" style="margin-top:10px;"><span class="material-symbols-outlined">logout</span>Sair da conta</button>
     </div>
 
     <div class="modal-divider"></div>
