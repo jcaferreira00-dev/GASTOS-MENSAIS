@@ -298,6 +298,8 @@
   .debt-head h3{margin:0;font-size:15px;font-family:var(--font-display);}
   .debt-head .tag{font-size:11px;color:var(--ink-soft);font-weight:500;}
   .debt-head .actions{display:flex;gap:2px;flex:none;}
+  .debt-quit{margin-top:10px;font-size:12px;color:var(--ink-soft);line-height:1.45;}
+  .debt-quit b{color:var(--ink);font-weight:700;}
   .debt-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;font-size:11.5px;color:var(--ink-soft);}
   .debt-numbers div{min-width:0;}
   .debt-numbers div:first-child{text-align:left;}
@@ -1069,6 +1071,10 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="field"><label>Valor da parcela (R$)</label><input type="text" class="money-in" id="outraParcela" inputmode="numeric" placeholder="0,00"></div>
         <div class="field"><label>Prazo (meses)</label><input type="text" id="outraPrazo" inputmode="numeric" placeholder="0"></div>
       </div>
+      <div class="row-2">
+        <div class="field"><label>Saldo para quitar (R$)</label><input type="text" class="money-in" id="outraSaldo" inputmode="numeric" placeholder="opcional"></div>
+        <div class="field"><label>Juros (% ao ano)</label><input type="text" id="outraJuros" inputmode="decimal" placeholder="opcional"></div>
+      </div>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary btn-block">Salvar</button>
         <button type="button" class="btn btn-ghost" data-cancel="outraForm">Cancelar</button>
@@ -1214,7 +1220,7 @@ document.querySelectorAll('input.money-in').forEach(el=>el.addEventListener('inp
 let avisoTimer = null;
 function avisar(msg){ const t=document.getElementById('avisoToast'); document.getElementById('avisoMsg').textContent=msg; t.classList.add('on'); clearTimeout(avisoTimer); avisoTimer=setTimeout(()=>t.classList.remove('on'),3500); }
 let cfRes = null;
-function confirmar(msg){
+function confirmar(msg, detalhe){
   const perigo = /excluir|apagar|substituir/i.test(msg);
   const ok = /não salvos/i.test(msg) ? 'Descartar' : /^Excluir/i.test(msg) ? 'Excluir' : /apagar/i.test(msg) ? 'Apagar tudo'
     : /substituir/i.test(msg) ? 'Importar' : /sair da sua conta/i.test(msg) ? 'Sair' : /como paga/i.test(msg) ? 'Marcar como paga'
@@ -1222,6 +1228,7 @@ function confirmar(msg){
   return new Promise(res=>{
     cfRes = res;
     document.getElementById('cfTitulo').textContent = msg;
+    const cfP = document.querySelector('#cfOverlay .modal > p'); cfP.textContent = detalhe || ''; cfP.style.whiteSpace = 'pre-line';
     const ok2 = document.getElementById('cfSim'); ok2.textContent = ok; ok2.className = 'btn ' + (perigo ? 'btn-danger' : 'btn-primary');
     const ic = document.getElementById('cfIc'); ic.className = 'ic' + (perigo ? '' : ' neutro');
     ic.firstElementChild.textContent = perigo ? 'delete' : (/paga|pendente/i.test(msg) ? 'task_alt' : 'help');
@@ -1758,6 +1765,28 @@ document.getElementById('cartaoForm').addEventListener('submit', e=>{
 });
 
 /* ============ Outras dívidas ============ */
+// 30/11/2026: dívidas com juros (FIES, financiamentos) — além do que falta pagar em parcelas,
+// mostra quanto custaria quitar hoje, os juros e quando termina.
+function mesAtualStr(){ const h=new Date(); return h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0'); }
+function saldoQuitacao(d){
+  if(d.saldoDevedor && d.saldoEm === mesAtualStr()) return Number(d.saldoDevedor);
+  const n = Number(d.prazo||0), p = Number(d.parcela||0), a = Number(d.juros||0)/100;
+  if(n>0 && p>0 && a>0){ const i = Math.pow(1+a,1/12)-1; return p*(1-Math.pow(1+i,-n))/i; }
+  if(d.saldoDevedor) return Number(d.saldoDevedor);
+  return null;
+}
+function terminoDivida(d){
+  const n = Number(d.prazo||0); if(!n) return '';
+  const h = new Date(); const f = new Date(h.getFullYear(), h.getMonth()+n, 1);
+  return f.toLocaleDateString('pt-BR',{month:'short',year:'numeric'}).replace('. de ','/').replace(' de ','/').replace('.','');
+}
+function linhaQuitacao(d){
+  const q = saldoQuitacao(d), partes = [];
+  if(q!=null) partes.push('Quitar hoje'+(d.saldoEm===mesAtualStr()?'':' ≈')+' <b>'+brl(q)+'</b>');
+  if(d.juros) partes.push('juros '+String(d.juros).replace('.',',')+'% a.a.');
+  const t = terminoDivida(d); if(t) partes.push('termina '+t);
+  return partes.length ? `<div class="debt-quit">${partes.join(' · ')}</div>` : '';
+}
 function renderOutras(){
   const list = document.getElementById('outrasList');
   list.innerHTML='';
@@ -1781,7 +1810,7 @@ function renderOutras(){
         <div>Restante<b>${brl(Math.max(0,d.total-d.pago))}</b></div>
         <div>Total<b>${brl(d.total)}</b></div>
       </div>
-      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`;
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>${linhaQuitacao(d)}`;
     const btns = card.querySelectorAll('.icon-sm-btn');
     btns[0].addEventListener('click', ()=>{
       openFormForEdit(document.getElementById('outraForm'), f=>{
@@ -1790,6 +1819,8 @@ function renderOutras(){
         f.querySelector('#outraPago').value = fmtIn(d.pago);
         f.querySelector('#outraParcela').value = d.parcela ? fmtIn(d.parcela) : '';
         f.querySelector('#outraPrazo').value = d.prazo || '';
+        f.querySelector('#outraSaldo').value = d.saldoDevedor ? fmtIn(d.saldoDevedor) : '';
+        f.querySelector('#outraJuros').value = d.juros ? String(d.juros).replace('.',',') : '';
       }, d.id);
     });
     btns[1].addEventListener('click', async ()=>{
@@ -1806,13 +1837,18 @@ document.getElementById('outraForm').addEventListener('submit', e=>{
   const pago = pv(document.getElementById('outraPago').value)||0;
   const parcela = pv(document.getElementById('outraParcela').value)||0;
   const prazo = parseInt(document.getElementById('outraPrazo').value)||0;
+  const saldoDevedor = pv(document.getElementById('outraSaldo').value)||0;
+  const juros = pv(document.getElementById('outraJuros').value)||0;
   if(!nome || isNaN(total)) return;
   const editId = e.target.dataset.editId;
   if(editId){
     const item = state.outras.find(x=>x.id===editId);
-    if(item){ item.nome=nome; item.total=total; item.pago=pago; item.parcela=parcela; item.prazo=prazo; }
+    if(item){
+      if((item.saldoDevedor||0)!==saldoDevedor) item.saldoEm = mesAtualStr();
+      item.nome=nome; item.total=total; item.pago=pago; item.parcela=parcela; item.prazo=prazo; item.saldoDevedor=saldoDevedor; item.juros=juros;
+    }
   } else {
-    state.outras.push({id:uid(), nome, total, pago, parcela, prazo});
+    state.outras.push({id:uid(), nome, total, pago, parcela, prazo, saldoDevedor, saldoEm: saldoDevedor?mesAtualStr():'', juros});
   }
   save(); closeForm(e.target);
   renderOutras(); renderDashboard();
@@ -1965,7 +2001,7 @@ function renderDashboard(){
           <div>Restante<b>${brl(restante)}</b></div>
           <div>Total<b>${brl(d.total)}</b></div>
         </div>
-        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>${linhaQuitacao(d)}
       </div>`;
     }).join('');
   }
@@ -2041,6 +2077,7 @@ document.getElementById('importFile').addEventListener('change', e=>{
   reader.onload = async ()=>{
     try{
       const imported = JSON.parse(reader.result);
+      if(imported && imported.tipo === 'pacote-contas'){ await aplicarPacote(imported); return; }
       if(!(await confirmar('Isso vai substituir todos os dados atuais pelo backup importado. Continuar?'))) return;
       state = { gastos:{}, cartoes:[], outras:[], theme:state.theme, ...imported };
       save();
@@ -2058,6 +2095,50 @@ document.getElementById('btnDeleteAll').addEventListener('click', async ()=>{
   save();
   location.reload();
 });
+
+/* ============ Pacote de dados (30/11/2026) ============ */
+// Um "pacote" inclui ou atualiza itens pelo id (dívidas, cartões), sem apagar mais nada.
+// Chega por arquivo (Ferramentas › Importar) ou por link: ...#pacote=<base64url do JSON>.
+async function aplicarPacote(p){
+  if(!p || p.tipo !== 'pacote-contas'){ avisar('Pacote inválido.'); return false; }
+  const grupos = { outras:'dívida', cartoes:'cartão' };
+  const linhas = [];
+  const normN = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  Object.keys(grupos).forEach(k=>(p[k]||[]).forEach(x=>{ if(x && x.id){ const nn=[x.nome].concat(x.combina||[]).map(normN); const existe=(state[k]||[]).some(y=>y.id===x.id||nn.includes(normN(y.nome))); linhas.push((existe?'Atualizar ':'Incluir ')+grupos[k]+': '+(x.nome||x.id)); } }));
+  if(!linhas.length){ avisar('O pacote não tem itens.'); return false; }
+  if(!(await confirmar('Incluir estes dados?', linhas.join('\n')+'\n\nO resto dos seus dados fica como está.'))) return false;
+  Object.keys(grupos).forEach(k=>{
+    state[k] = state[k] || [];
+    (p[k]||[]).forEach(x=>{
+      if(!x || !x.id) return;
+      const norm = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+      const nomesIguais = [x.nome].concat(x.combina||[]).map(norm);
+      let i = state[k].findIndex(y=>y.id===x.id);
+      if(i<0) i = state[k].findIndex(y=>nomesIguais.includes(norm(y.nome)));   // já cadastrado à mão com outro id: substitui
+      if(i>=0) x = Object.assign({}, x, { id: state[k][i].id });
+      delete x.combina;
+      if(i>=0) state[k][i] = Object.assign({}, state[k][i], x); else state[k].push(Object.assign({}, x));
+    });
+  });
+  save();
+  renderGastos(); renderCartoes(); renderOutras(); renderDashboard();
+  avisar(p.mensagem || 'Dados incluídos.');
+  return true;
+}
+let pacoteDaUrlFeito = false;
+async function aplicarPacoteDaUrl(){
+  if(pacoteDaUrlFeito) return;
+  const m = location.hash.match(/[#&]pacote=([^&]+)/);
+  if(!m) return;
+  pacoteDaUrlFeito = true;
+  try{
+    const b64 = decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/');
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    await aplicarPacote(JSON.parse(new TextDecoder().decode(bytes)));
+  }catch(e){ console.error(e); avisar('Não consegui ler o pacote do link.'); }
+  history.replaceState(null, '', location.pathname + location.search);
+}
 
 /* ============ Progressão automática das parcelas (Outras dívidas) ============ */
 // Toda vez que o app é aberto em um mês-calendário novo (diferente do último
@@ -2159,6 +2240,7 @@ function wireCloudSync(){
       processarParcelasAutomaticas();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderGastos(); renderCartoes(); renderOutras(); renderDashboard();
+      aplicarPacoteDaUrl();   // pacote vindo por link: só depois de ter os dados da nuvem
       if(window.CloudSync.ouvirHolerite){
         window.CloudSync.ouvirHolerite(user.uid, r=>{ holeriteResumo = r; holeriteErro = ''; renderHolerite(); },
           err=>{ holeriteErro = err && err.code==='permission-denied'
