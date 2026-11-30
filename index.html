@@ -1640,6 +1640,13 @@ window.addEventListener('storage', e=>{ if(e.key==='caderneta_pessoas_v2' || e.k
    sobra pelo app − investido no mês − variação do saldo = gasto sem registro
    (Pix, dinheiro, fatura adiantada que entrou menor). O extrato do mês pode vir pronto num pacote. */
 let fechEditando = false;
+// texto dos ajustes guardados no fechamento (saldo real → saldo do fechamento)
+function fAj(key){
+  const f = ((state.gastos[key]||{}).fechamento)||{};
+  if(f.saldoReal==null || (!f.ajSal && !f.ajPagos)) return '';
+  const pr = MONTHS[Number(addMesKey(key,1).slice(5))-1].toLowerCase();
+  return ` Saldo do fim ajustado: real ${brl(f.saldoReal)}${f.ajSal ? ' − salário '+brl(f.ajSal) : ''}${f.ajPagos ? ' + contas de '+pr+' já pagas '+brl(f.ajPagos) : ''}.`;
+}
 function fechDados(key){
   const d = state.gastos[key]; if(!d) return null;
   const f = d.fechamento || {};
@@ -1653,6 +1660,15 @@ function fechDados(key){
   return { renda, gastos, sobra: renda-gastos, ini, fim, inv, fechado,
     sem: fechado ? Math.round((renda-gastos-inv-(fim-ini))*100)/100 : null,
     itens: f.itens||[], origem: f.origem||'', obs: f.obs||'' };
+}
+// O saldo real do fim do mês inclui o salário do dia 30 (que pela sua regra é do mês seguinte)
+// e já desconta as contas do mês seguinte pagas adiantado. Para fechar o mês, os dois voltam:
+// saldo do fechamento = saldo real − salário do mês seguinte + contas do mês seguinte já pagas.
+function fechAjustes(key){
+  const prox = state.gastos[addMesKey(key,1)] || { rendas:[], despesas:[] };
+  const sal = (prox.rendas||[]).filter(r=>r.origem==='holerite-liquido' || (/pagamento|sal[aá]rio|l[ií]quido/i.test(r.desc||'') && (r.data||'').slice(8,10)==='01')).reduce((s,r)=>s+Number(r.valor||0),0);
+  const pagos = (prox.despesas||[]).filter(d=>d.status==='pago').reduce((s,d)=>s+Number(d.valor||0),0);
+  return { sal: Math.round(sal*100)/100, pagos: Math.round(pagos*100)/100, prox: MONTHS[Number(addMesKey(key,1).slice(5))-1].toLowerCase() };
 }
 function mediaSemRegistro(ate, n){
   const v = [];
@@ -1674,7 +1690,7 @@ function renderFechamento(){
     badge.className = 'count sum-badge ' + (x.sem > 0 ? 'debt' : 'income');
     h += `<div class="fech-grid">${cel('Sobra pelo app', brl(x.sobra))}${cel('Investido no mês', brl(x.inv))}${cel('Saldo no início', brl(x.ini))}${cel('Saldo no fim', brl(x.fim))}
       ${cel(x.sem >= 0 ? 'Gasto sem registro (Pix, dinheiro, fatura adiantada)' : 'Entrou mais do que o lançado', brl(Math.abs(x.sem)), x.sem > 0 ? 'neg' : 'pos', 'dest')}</div>
-      <p class="fech-nota">Sobra pelo app ${brl(x.sobra)} − investido ${brl(x.inv)} − variação do saldo ${brl(x.fim-x.ini)}. Custo real de ${nomeMes}: <b>${brl(x.gastos + Math.max(0, x.sem))}</b> (lançado ${brl(x.gastos)}${x.sem > 0 ? ' + sem registro '+brl(x.sem) : ''}).${x.origem==='extrato' ? ' Dados do extrato do Bradesco.' : ''}${x.obs ? ' '+escapeHtml(x.obs) : ''}</p>`;
+      <p class="fech-nota">Sobra pelo app ${brl(x.sobra)} − investido ${brl(x.inv)} − variação do saldo ${brl(x.fim-x.ini)}.${fAj(key)} Custo real de ${nomeMes}: <b>${brl(x.gastos + Math.max(0, x.sem))}</b> (lançado ${brl(x.gastos)}${x.sem > 0 ? ' + sem registro '+brl(x.sem) : ''}).${x.origem==='extrato' ? ' Dados do extrato do Bradesco.' : ''}${x.obs ? ' '+escapeHtml(x.obs) : ''}</p>`;
     if(x.itens.length){
       const it = x.itens.slice().sort((a,b)=>Math.abs(b.valor)-Math.abs(a.valor));
       h += `<div class="fech-itens">${it.slice(0,12).map(i=>`<div class="it"><span>${escapeHtml((i.data?i.data.slice(8,10)+'/'+i.data.slice(5,7)+' · ':'')+(i.desc||''))}</span><span>${brl(i.valor)}</span></div>`).join('')}${it.length>12?`<div class="it"><span>e mais ${it.length-12} lançamentos</span><span>${brl(it.slice(12).reduce((a,i)=>a+Number(i.valor||0),0))}</span></div>`:''}</div>`;
@@ -1684,28 +1700,42 @@ function renderFechamento(){
     badge.textContent = 'aberto'; badge.className = 'count sum-badge';
     const real = x.sobra - (md ? Math.max(0, md.m) : 0);
     h += `<div class="fech-grid">${cel('Sobra pelo app', brl(x.sobra))}${cel('Sem registro (média)', md ? brl(md.m) : '—', md && md.m > 0 ? 'neg' : '')}
-      ${cel('Sobra realista', brl(real), real >= 0 ? 'pos' : 'neg', 'dest')}</div>
-      <p class="fech-nota">${md ? 'Sobra pelo app menos o que costuma sair sem registro (média de '+md.n+(md.n>1?' meses fechados':' mês fechado')+').' : 'Feche um mês com o saldo do Bradesco para o app aprender quanto sai sem registro.'} No último dia, informe o saldo da conta sem o salário do dia 30 (ele conta no mês seguinte) ou mande o extrato do Bradesco para o Claude.</p>`;
+      ${cel('Sobra realista', brl(real), real >= 0 ? 'pos' : 'neg', 'dest')}
+      ${x.fim != null ? cel('Saldo do fim registrado', brl(x.fim)) + cel('Saldo do início', 'falta', 'neg') : ''}</div>
+      ${x.fim != null ? `<p class="fech-nota">Para fechar ${nomeMes} falta o saldo do início (o saldo do fim de ${MONTHS[(currentDate.getMonth()+11)%12].toLowerCase()}), que vem do extrato. O saldo do fim já vale como início de ${fechAjustes(key).prox}.${fAj(key)}</p>` : ''}
+      ${x.fim == null ? `<p class="fech-nota">${md ? 'Sobra pelo app menos o que costuma sair sem registro (média de '+md.n+(md.n>1?' meses fechados':' mês fechado')+').' : 'Feche um mês com o saldo do Bradesco para o app aprender quanto sai sem registro.'} No último dia, toque no lápis e digite o saldo do Bradesco (o app desconta o salário do dia 30 e devolve as contas do mês seguinte já pagas) ou mande o extrato para o Claude.</p>` : ''}`;
   }
   if(fechEditando){
-    const f = (state.gastos[key]||{}).fechamento || {};
+    const f = (state.gastos[key]||{}).fechamento || {}, aj = fechAjustes(key);
     const precisaIni = !(((state.gastos[addMesKey(key,-1)]||{}).fechamento||{}).saldoFim!=null);
     h += `<div class="fech-form">
-      <div class="field${precisaIni?'':' full'}"><label>Saldo no fim de ${nomeMes} (sem o salário do dia 30)</label><input type="text" id="fechFim" inputmode="decimal" placeholder="0,00" value="${f.saldoFim!=null?fmtIn(f.saldoFim):''}"></div>
-      ${precisaIni ? `<div class="field"><label>Saldo no início</label><input type="text" id="fechIni" inputmode="decimal" placeholder="0,00" value="${f.saldoIni!=null?fmtIn(f.saldoIni):''}"></div>` : ''}
-      <div class="field full"><label>Investido no mês (aplicações − resgates)</label><input type="text" id="fechInv" inputmode="decimal" placeholder="0,00" value="${f.investido!=null?fmtIn(f.investido):''}"></div>
+      <div class="field full"><label>Saldo no Bradesco agora (o que o app do banco mostra)</label><input type="text" id="fechFim" inputmode="decimal" placeholder="0,00" value="${f.saldoReal!=null?fmtIn(f.saldoReal):f.saldoFim!=null?fmtIn(f.saldoFim):''}"></div>
+      <label class="field full" style="flex-direction:row;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="fechSal" ${f.ajSal===0?'':'checked'}>O salário do dia 30 (${brl(aj.sal)}, conta em ${aj.prox}) já caiu na conta</label>
+      <div class="field${precisaIni?'':' full'}"><label>Investido no mês (aplicações − resgates)</label><input type="text" id="fechInv" inputmode="decimal" placeholder="0,00" value="${f.investido!=null?fmtIn(f.investido):''}"></div>
+      ${precisaIni ? `<div class="field"><label>Saldo no início (se souber)</label><input type="text" id="fechIni" inputmode="decimal" placeholder="opcional" value="${f.saldoIni!=null?fmtIn(f.saldoIni):''}"></div>` : ''}
+      <p class="fech-nota full" id="fechPrev" style="grid-column:1/-1;margin:0"></p>
       <button type="button" class="btn btn-primary" id="fechSalvar"><span class="material-symbols-outlined">check</span>Salvar fechamento</button></div>`;
   }
   box.innerHTML = h;
+  const calcFim = () => {
+    const aj = fechAjustes(key), real = pv(document.getElementById('fechFim').value), cs = document.getElementById('fechSal').checked;
+    const sal = cs ? aj.sal : 0, fim = isNaN(real) ? NaN : Math.round((real - sal + aj.pagos)*100)/100;
+    return { real, sal, pagos: aj.pagos, fim, prox: aj.prox };
+  };
+  const prev = () => { const c = calcFim(), el = document.getElementById('fechPrev'); if(!el) return;
+    el.innerHTML = isNaN(c.real) ? `Digite o saldo de hoje. O app tira o que já é de ${c.prox} e devolve as contas de ${c.prox} pagas adiantado.`
+      : `Saldo para fechar ${nomeMes}: ${brl(c.real)}${c.sal ? ' − salário '+brl(c.sal) : ''}${c.pagos ? ' + contas de '+c.prox+' já pagas '+brl(c.pagos) : ''} = <b>${brl(c.fim)}</b>`; };
+  if(document.getElementById('fechFim')){ ['fechFim','fechSal'].forEach(id=>document.getElementById(id).addEventListener('input', prev)); document.getElementById('fechSal').addEventListener('change', prev); prev(); }
   const bt = document.getElementById('fechSalvar');
   if(bt) bt.addEventListener('click', ()=>{
-    const fim = pv(document.getElementById('fechFim').value), inv = pv(document.getElementById('fechInv').value);
+    const c = calcFim(), inv = pv(document.getElementById('fechInv').value);
     const ei = document.getElementById('fechIni'), ini = ei ? pv(ei.value) : NaN;
-    if(isNaN(fim)){ avisar('Informe o saldo do fim do mês.'); return; }
+    if(isNaN(c.fim)){ avisar('Informe o saldo do Bradesco.'); return; }
     const d = getMonthData(key), f = Object.assign({}, d.fechamento||{});
-    f.saldoFim = Math.round(fim*100)/100; f.investido = isNaN(inv) ? 0 : Math.round(inv*100)/100;
-    if(ei){ if(isNaN(ini)){ avisar('Informe o saldo do início do mês.'); return; } f.saldoIni = Math.round(ini*100)/100; }
-    if(!f.origem) f.origem = 'manual';
+    f.saldoReal = Math.round(c.real*100)/100; f.ajSal = c.sal; f.ajPagos = c.pagos; f.saldoFim = c.fim;
+    f.investido = isNaN(inv) ? (f.investido||0) : Math.round(inv*100)/100;
+    if(ei && !isNaN(ini)) f.saldoIni = Math.round(ini*100)/100;
+    f.origem = 'manual';
     f.em = new Date().toISOString();
     d.fechamento = f; lockMonth(key); fechEditando = false;
     save(); renderFechamento(); renderDashboard();
