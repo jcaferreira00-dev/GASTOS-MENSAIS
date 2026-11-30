@@ -677,6 +677,13 @@ details.collapsible summary .chev{width:24px;text-align:center;}
 .topbar.shrink #toolsToggle{width:0 !important;opacity:0;margin-left:-8px;border-width:0 !important;overflow:hidden;pointer-events:none;}
 .topbar.shrink #privacyToggle{width:36px !important;height:36px !important;border-radius:11px;}
 .topbar.shrink #privacyToggle .material-symbols-outlined{font-size:19px;}
+/* ao rolar, o topo (que já fica preso) também diminui: some o subtítulo e logo/nome ficam menores */
+.topbar,.topbar .brand .mark,.topbar .brand h1,.topbar .brand h1 + span{transition:all .2s ease;}
+html .topbar.shrink{padding-top:calc(8px + env(safe-area-inset-top,0px)) !important;padding-bottom:8px !important;}
+html .topbar.shrink .brand .mark{width:32px !important;height:32px !important;border-radius:10px !important;}
+html .topbar.shrink .brand .mark .material-symbols-outlined,html .topbar.shrink .brand .mark svg{font-size:18px !important;width:18px;height:18px;}
+html .topbar.shrink .brand h1{font-size:16px !important;}
+html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !important;}
 
 /* lançamentos: ações discretas */
 .icon-sm-btn{width:40px;height:40px;background:transparent;color:var(--ink-soft);border-radius:12px;}
