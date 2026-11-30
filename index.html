@@ -239,6 +239,20 @@
   .hol-ok .material-symbols-outlined{font-size:18px;}
   .hol-card .btn{width:100%;margin-top:12px;min-height:44px;}
   .hol-erro{margin-top:10px;font-size:12px;color:var(--ink-soft);}
+  /* Fechamento do mês */
+  .fech-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .fech-grid .hol-cell{background:var(--surface-2);}
+  .fech-grid .hol-cell.dest{grid-column:1/-1;border:1px solid var(--line);}
+  .fech-grid .hol-cell.dest .vl{font-size:18px;}
+  .fech-grid .vl.neg{color:var(--red-ink);} .fech-grid .vl.pos{color:var(--green-600);}
+  .fech-nota{margin:10px 2px 0;font-size:12px;color:var(--ink-soft);line-height:1.45;}
+  .fech-itens{margin-top:12px;border-top:1px solid var(--line);}
+  .fech-itens .it{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:13px;}
+  .fech-itens .it span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-soft);}
+  .fech-itens .it span:last-child{font-family:var(--font-mono);font-weight:600;flex:none;}
+  .fech-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+  .fech-form .field.full{grid-column:1/-1;}
+  .fech-form .btn{grid-column:1/-1;min-height:44px;}
   .empty .material-symbols-outlined{font-size:30px;opacity:.5;display:block;margin:0 auto 8px;}
   .empty p{margin:0;font-size:13.5px;}
 
@@ -959,6 +973,11 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
           </div>
         </div>
       </details>
+
+      <details class="card collapsible" id="detFech" open>
+        <summary><span class="material-symbols-outlined">account_balance</span><span class="sum-title">Fechamento<span class="sum-extra"> do mês</span></span><span class="count sum-badge" id="fechBadge">aberto</span><button type="button" class="sum-add" id="fechEditar" aria-label="Informar saldo do fim do mês"><span class="material-symbols-outlined">edit</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
+        <div class="details-body"><div id="fechBox"></div></div>
+      </details>
     </section>
 
     <!-- ================= DÍVIDAS ================= -->
@@ -1613,6 +1632,88 @@ function aplicarAReceber(){
 }
 window.addEventListener('storage', e=>{ if(e.key==='caderneta_pessoas_v2' || e.key==='caderneta_updatedAt_v2') renderAReceber(); });
 
+/* ============ Fechamento do mês (30/11/2026) ============
+   Um número por mês fecha a conta, sem lançar cada Pix: o saldo do Bradesco no último dia.
+   sobra pelo app − investido no mês − variação do saldo = gasto sem registro
+   (Pix, dinheiro, fatura adiantada que entrou menor). O extrato do mês pode vir pronto num pacote. */
+let fechEditando = false;
+function fechDados(key){
+  const d = state.gastos[key]; if(!d) return null;
+  const f = d.fechamento || {};
+  const renda = (d.rendas||[]).reduce((s,i)=>s+Number(i.valor||0),0);
+  const gastos = (d.despesas||[]).reduce((s,i)=>s+Number(i.valor||0),0);
+  const pf = (state.gastos[addMesKey(key,-1)]||{}).fechamento;
+  const ini = f.saldoIni!=null ? Number(f.saldoIni) : (pf && pf.saldoFim!=null ? Number(pf.saldoFim) : null);
+  const fim = f.saldoFim!=null ? Number(f.saldoFim) : null;
+  const inv = Number(f.investido||0);
+  const fechado = ini!=null && fim!=null;
+  return { renda, gastos, sobra: renda-gastos, ini, fim, inv, fechado,
+    sem: fechado ? Math.round((renda-gastos-inv-(fim-ini))*100)/100 : null,
+    itens: f.itens||[], origem: f.origem||'', obs: f.obs||'' };
+}
+function mediaSemRegistro(ate, n){
+  const v = [];
+  for(const k of Object.keys(state.gastos).filter(k=>k<ate).sort().reverse()){
+    const x = fechDados(k); if(x && x.fechado) v.push(x.sem);
+    if(v.length >= (n||3)) break;
+  }
+  return v.length ? { m: v.reduce((a,b)=>a+b,0)/v.length, n: v.length } : null;
+}
+function renderFechamento(){
+  const box = document.getElementById('fechBox'); if(!box) return;
+  const key = monthKey(currentDate), x = fechDados(key) || { renda:0, gastos:0, sobra:0, ini:null, fim:null, inv:0, fechado:false, itens:[] };
+  const nomeMes = MONTHS[currentDate.getMonth()].toLowerCase();
+  const badge = document.getElementById('fechBadge');
+  const cel = (lb, v, cls, extra) => `<div class="hol-cell${extra?' '+extra:''}"><span class="lb">${lb}</span><span class="vl${cls?' '+cls:''}">${v}</span></div>`;
+  let h = '';
+  if(x.fechado){
+    badge.textContent = x.sem > 0 ? '− '+brl(x.sem) : brl(Math.abs(x.sem));
+    badge.className = 'count sum-badge ' + (x.sem > 0 ? 'debt' : 'income');
+    h += `<div class="fech-grid">${cel('Sobra pelo app', brl(x.sobra))}${cel('Investido no mês', brl(x.inv))}${cel('Saldo no início', brl(x.ini))}${cel('Saldo no fim', brl(x.fim))}
+      ${cel(x.sem >= 0 ? 'Gasto sem registro (Pix, dinheiro, fatura adiantada)' : 'Entrou mais do que o lançado', brl(Math.abs(x.sem)), x.sem > 0 ? 'neg' : 'pos', 'dest')}</div>
+      <p class="fech-nota">Sobra pelo app ${brl(x.sobra)} − investido ${brl(x.inv)} − variação do saldo ${brl(x.fim-x.ini)}. Custo real de ${nomeMes}: <b>${brl(x.gastos + Math.max(0, x.sem))}</b> (lançado ${brl(x.gastos)}${x.sem > 0 ? ' + sem registro '+brl(x.sem) : ''}).${x.origem==='extrato' ? ' Dados do extrato do Bradesco.' : ''}${x.obs ? ' '+escapeHtml(x.obs) : ''}</p>`;
+    if(x.itens.length){
+      const it = x.itens.slice().sort((a,b)=>Math.abs(b.valor)-Math.abs(a.valor));
+      h += `<div class="fech-itens">${it.slice(0,12).map(i=>`<div class="it"><span>${escapeHtml((i.data?i.data.slice(8,10)+'/'+i.data.slice(5,7)+' · ':'')+(i.desc||''))}</span><span>${brl(i.valor)}</span></div>`).join('')}${it.length>12?`<div class="it"><span>e mais ${it.length-12} lançamentos</span><span>${brl(it.slice(12).reduce((a,i)=>a+Number(i.valor||0),0))}</span></div>`:''}</div>`;
+    }
+  } else {
+    const md = mediaSemRegistro(key);
+    badge.textContent = 'aberto'; badge.className = 'count sum-badge';
+    const real = x.sobra - (md ? Math.max(0, md.m) : 0);
+    h += `<div class="fech-grid">${cel('Sobra pelo app', brl(x.sobra))}${cel('Sem registro (média)', md ? brl(md.m) : '—', md && md.m > 0 ? 'neg' : '')}
+      ${cel('Sobra realista', brl(real), real >= 0 ? 'pos' : 'neg', 'dest')}</div>
+      <p class="fech-nota">${md ? 'Sobra pelo app menos o que costuma sair sem registro (média de '+md.n+(md.n>1?' meses fechados':' mês fechado')+').' : 'Feche um mês com o saldo do Bradesco para o app aprender quanto sai sem registro.'} No último dia, informe o saldo da conta ou mande o extrato do Bradesco para o Claude.</p>`;
+  }
+  if(fechEditando){
+    const f = (state.gastos[key]||{}).fechamento || {};
+    const precisaIni = !(((state.gastos[addMesKey(key,-1)]||{}).fechamento||{}).saldoFim!=null);
+    h += `<div class="fech-form">
+      <div class="field${precisaIni?'':' full'}"><label>Saldo no fim de ${nomeMes}</label><input type="text" id="fechFim" inputmode="decimal" placeholder="0,00" value="${f.saldoFim!=null?fmtIn(f.saldoFim):''}"></div>
+      ${precisaIni ? `<div class="field"><label>Saldo no início</label><input type="text" id="fechIni" inputmode="decimal" placeholder="0,00" value="${f.saldoIni!=null?fmtIn(f.saldoIni):''}"></div>` : ''}
+      <div class="field full"><label>Investido no mês (aplicações − resgates)</label><input type="text" id="fechInv" inputmode="decimal" placeholder="0,00" value="${f.investido!=null?fmtIn(f.investido):''}"></div>
+      <button type="button" class="btn btn-primary" id="fechSalvar"><span class="material-symbols-outlined">check</span>Salvar fechamento</button></div>`;
+  }
+  box.innerHTML = h;
+  const bt = document.getElementById('fechSalvar');
+  if(bt) bt.addEventListener('click', ()=>{
+    const fim = pv(document.getElementById('fechFim').value), inv = pv(document.getElementById('fechInv').value);
+    const ei = document.getElementById('fechIni'), ini = ei ? pv(ei.value) : NaN;
+    if(isNaN(fim)){ avisar('Informe o saldo do fim do mês.'); return; }
+    const d = getMonthData(key), f = Object.assign({}, d.fechamento||{});
+    f.saldoFim = Math.round(fim*100)/100; f.investido = isNaN(inv) ? 0 : Math.round(inv*100)/100;
+    if(ei){ if(isNaN(ini)){ avisar('Informe o saldo do início do mês.'); return; } f.saldoIni = Math.round(ini*100)/100; }
+    if(!f.origem) f.origem = 'manual';
+    f.em = new Date().toISOString();
+    d.fechamento = f; lockMonth(key); fechEditando = false;
+    save(); renderFechamento(); renderDashboard();
+  });
+}
+document.getElementById('fechEditar').addEventListener('click', e=>{
+  e.preventDefault(); e.stopPropagation();
+  fechEditando = !fechEditando; document.getElementById('detFech').open = true; renderFechamento();
+  if(fechEditando){ const i = document.getElementById('fechFim'); if(i) i.focus(); }
+});
+
 // Atualiza quando o Holerite grava neste aparelho/navegador (mesmo site)
 window.addEventListener('storage', e=>{ if(e.key==='holerite_resumo_v1') renderHolerite(); });
 
@@ -1666,6 +1767,7 @@ function renderGastos(){
 
   renderHolerite();
   renderAReceber();
+  renderFechamento();
 
   const gl = document.getElementById('gastoList');
   gl.innerHTML='';
@@ -2245,6 +2347,8 @@ async function aplicarPacote(p){
   const linhas = [];
   const normN = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   Object.keys(grupos).forEach(k=>(p[k]||[]).forEach(x=>{ if(x && x.id){ const nn=[x.nome].concat(x.combina||[]).map(normN); const existe=(state[k]||[]).some(y=>y.id===x.id||nn.includes(normN(y.nome))); linhas.push((existe?'Atualizar ':'Incluir ')+grupos[k]+': '+(x.nome||x.id)); } }));
+  const fks = Object.keys(p.fechamentos||{}).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort();
+  fks.forEach(k=>{ const f = p.fechamentos[k]; linhas.push('Fechamento de '+MONTHS[Number(k.slice(5))-1].toLowerCase()+'/'+k.slice(0,4)+': saldo '+brl(f.saldoFim)+', investido '+brl(f.investido||0)+(f.itens&&f.itens.length?', '+f.itens.length+' lançamentos do extrato':'')); });
   if(!linhas.length){ avisar('O pacote não tem itens.'); return false; }
   if(!(await confirmar('Incluir estes dados?', linhas.join('\n')+'\n\nO resto dos seus dados fica como está.'))) return false;
   Object.keys(grupos).forEach(k=>{
@@ -2260,6 +2364,7 @@ async function aplicarPacote(p){
       if(i>=0) state[k][i] = Object.assign({}, state[k][i], x); else state[k].push(Object.assign({}, x));
     });
   });
+  fks.forEach(k=>{ const d = getMonthData(k); d.fechamento = Object.assign({}, d.fechamento||{}, p.fechamentos[k], { em: new Date().toISOString() }); });
   save();
   renderGastos(); renderCartoes(); renderOutras(); renderDashboard();
   avisar(p.mensagem || 'Dados incluídos.');
