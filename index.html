@@ -1608,14 +1608,15 @@ function renderGastos(){
   if(gastoFiltro) document.getElementById('gastoFiltroLabel').textContent = `Mostrando: ${listaVisivel.length} ${FILTRO_NOMES[gastoFiltro][listaVisivel.length===1?0:1]}`;
   listaVisivel.forEach(item=>{
     gl.appendChild(renderLedgerItem(item,'expense',
-      async ()=>{ if(!(await confirmar(`Excluir a conta "${item.desc}"?`))) return; data.despesas = data.despesas.filter(x=>x.id!==item.id); if(item.dividaId){ data.semFixas = (data.semFixas||[]).concat(item.dividaId); } lockMonth(key); save(); renderGastos(); renderDashboard(); },
+      async ()=>{ if(!(await confirmar(`Excluir a conta "${item.desc}"?`))) return; data.despesas = data.despesas.filter(x=>x.id!==item.id); if(item.dividaId){ pagamentoDivida(item, false); data.semFixas = (data.semFixas||[]).concat(item.dividaId); } lockMonth(key); save(); renderGastos(); renderOutras(); renderDashboard(); },
       item.categoria, item.status,
       async ()=>{
         const vaiPagar = item.status!=='pago';
         const msg = vaiPagar ? `Marcar "${item.desc}" como paga?` : `Marcar "${item.desc}" como pendente novamente?`;
         if(!(await confirmar(msg))) return;
         item.status = vaiPagar ? 'pago' : 'pendente';
-        lockMonth(key); save(); renderGastos(); renderDashboard();
+        pagamentoDivida(item, vaiPagar);
+        lockMonth(key); save(); renderGastos(); renderOutras(); renderDashboard();
       },
       ()=>{ openFormForEdit(document.getElementById('gastoForm'), f=>{
         f.querySelector('#gastoDesc').value = item.desc;
@@ -1710,14 +1711,14 @@ document.getElementById('gastoForm').addEventListener('submit', e=>{
   const editId = e.target.dataset.editId;
   if(editId){
     const item = list.find(x=>x.id===editId);
-    if(item){ item.desc=desc; item.valor=valor; item.categoria=categoria; item.status=status; item.vencimento=vencimento; }
+    if(item){ if(item.status!==status) pagamentoDivida(item, status==='pago'); item.desc=desc; item.valor=valor; item.categoria=categoria; item.status=status; item.vencimento=vencimento; }
   } else {
     list.push({id:uid(), desc, valor, categoria, status, vencimento});
   }
   lockMonth(key);
   save();
   closeForm(e.target);
-  renderGastos(); renderDashboard();
+  renderGastos(); renderOutras(); renderDashboard();
 });
 
 /* ============ Cartões ============ */
@@ -1807,6 +1808,26 @@ function garantirContasFixas(key){
     mes.locked = true; mudou = true;
   });
   if(mudou) save(false);
+}
+// Parcela ligada a uma dívida: marcar como paga abate a dívida (e o prazo); voltar para pendente desfaz.
+function pagamentoDivida(item, pagou){
+  if(!item || !item.dividaId) return;
+  const d = (state.outras||[]).find(x=>x.id===item.dividaId); if(!d) return;
+  if(pagou && item.abateDivida == null){
+    const restante = Math.max(0, Number(d.total||0)-Number(d.pago||0));
+    let abate = Number(d.parcela||0);
+    if(d.base === 'saldo'){ const im = Number(d.juros||0)/100/12; abate = Math.max(0, Number(d.parcela||0) - Number(d.encargos||0) - restante*im); }
+    abate = Math.round(Math.min(abate, restante)*100)/100;
+    d.pago = Number(d.pago||0) + abate;
+    if(Number(d.prazo)>0) d.prazo = Number(d.prazo)-1;
+    d.ultimoMes = addMesKey(d.ultimoMes || mesAtualStr(), 1);
+    item.abateDivida = abate;
+  } else if(!pagou && item.abateDivida != null){
+    d.pago = Math.max(0, Number(d.pago||0) - Number(item.abateDivida));
+    d.prazo = Number(d.prazo||0) + 1;
+    if(d.ultimoMes) d.ultimoMes = addMesKey(d.ultimoMes, -1);
+    delete item.abateDivida;
+  }
 }
 function terminoDivida(d){
   const n = Number(d.prazo||0); if(!n) return '';
@@ -2091,7 +2112,7 @@ document.getElementById('btnImportarMesAnterior').addEventListener('click', asyn
   state.gastos[key] = {
     locked: true,
     rendas: prev.rendas.map(r=>({...r, id:uid()})),
-    despesas: prev.despesas.map(d=>({...d, id:uid(), status:'pendente', vencimento: shiftVencimentoParaMes(d.vencimento, key)}))
+    despesas: prev.despesas.map(d=>{ const n = {...d, id:uid(), status:'pendente', vencimento: shiftVencimentoParaMes(d.vencimento, key)}; delete n.abateDivida; return n; })
   };
   save();
   renderGastos();
@@ -2192,6 +2213,7 @@ function processarParcelasAutomaticas(){
   let mudou = false;
   (state.outras||[]).forEach(d=>{
     if(!d.parcela || Number(d.parcela)<=0) return;
+    if(d.contaFixa) return;   // conta fixa: a dívida abate quando a parcela do mês é marcada como paga
     if(d.ultimoMes === mesAtual) return;
     const restante = Math.max(0, Number(d.total||0)-Number(d.pago||0));
     if(!d.ultimoMes){
