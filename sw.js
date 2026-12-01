@@ -8,7 +8,7 @@
 // Ao publicar, suba CACHE_VERSION para limpar o cache antigo dos aparelhos.
 // =====================================================
 
-const CACHE_VERSION = 'v36';
+const CACHE_VERSION = 'v38';
 const CACHE_NAME = 'gestao-financeira-' + CACHE_VERSION;
 
 const APP_SHELL = [
@@ -16,6 +16,7 @@ const APP_SHELL = [
   './index.html',
   './manifest.json',
   './cloud-sync.js',
+  './caixa.js',
   './portao.js'
 ];
 

@@ -2415,12 +2415,27 @@ async function aplicarPacote(p){
   if(!p || p.tipo !== 'pacote-contas'){ avisar('Pacote inválido.'); return false; }
   const grupos = { outras:'dívida', cartoes:'cartão' };
   const linhas = [];
+  // remover: { outras:[ids] } tira cadastros antigos antes de incluir os novos (ex.: dívida recadastrada com outro id)
+  const rem = p.remover || {};
+  Object.keys(grupos).forEach(k=>(rem[k]||[]).forEach(id=>{ const y=(state[k]||[]).find(z=>z.id===id); if(y) linhas.push('Tirar '+grupos[k]+' antiga: '+y.nome); }));
   const normN = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   Object.keys(grupos).forEach(k=>(p[k]||[]).forEach(x=>{ if(x && x.id){ const nn=[x.nome].concat(x.combina||[]).map(normN); const existe=(state[k]||[]).some(y=>y.id===x.id||nn.includes(normN(y.nome))); linhas.push((existe?'Atualizar ':'Incluir ')+grupos[k]+': '+(x.nome||x.id)); } }));
   const fks = Object.keys(p.fechamentos||{}).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort();
   fks.forEach(k=>{ const f = p.fechamentos[k]; linhas.push('Fechamento de '+MONTHS[Number(k.slice(5))-1].toLowerCase()+'/'+k.slice(0,4)+': saldo '+brl(f.saldoFim)+', investido '+brl(f.investido||0)+(f.itens&&f.itens.length?', '+f.itens.length+' lançamentos do extrato':'')); });
+  // ajustes: [{mes, lista:'rendas'|'despesas', id, set:{...}} | {..., remover:true} | {mes, removerMes:true}]
+  const ajs = (p.ajustes||[]).filter(a=>a && a.mes && state.gastos[a.mes] && (a.removerMes || ((state.gastos[a.mes][a.lista]||[]).some(x=>x.id===a.id))));
+  if(ajs.length){
+    const nR = ajs.filter(a=>a.remover).length, nM = ajs.filter(a=>a.removerMes).length, nS = ajs.length - nR - nM;
+    linhas.push('Ajustar lançamentos: ' + [nS ? nS+' corrigido'+(nS>1?'s':'') : '', nR ? nR+' duplicado'+(nR>1?'s':'')+' removido'+(nR>1?'s':'') : '', nM ? nM+' mês vazio removido' : ''].filter(Boolean).join(', ') + (p.ajustesTexto ? ' ('+p.ajustesTexto+')' : ''));
+  }
   if(!linhas.length){ avisar('O pacote não tem itens.'); return false; }
   if(!(await confirmar('Incluir estes dados?', linhas.join('\n')+'\n\nO resto dos seus dados fica como está.'))) return false;
+  Object.keys(grupos).forEach(k=>{ if((rem[k]||[]).length) state[k] = (state[k]||[]).filter(y=>!rem[k].includes(y.id)); });
+  ajs.forEach(a=>{
+    if(a.removerMes){ const m = state.gastos[a.mes]; if(m && !(m.rendas||[]).length && !(m.despesas||[]).length) delete state.gastos[a.mes]; return; }
+    const l = state.gastos[a.mes][a.lista], i = l.findIndex(x=>x.id===a.id); if(i<0) return;
+    if(a.remover) l.splice(i,1); else Object.assign(l[i], a.set||{});
+  });
   Object.keys(grupos).forEach(k=>{
     state[k] = state[k] || [];
     (p[k]||[]).forEach(x=>{
@@ -2441,6 +2456,18 @@ async function aplicarPacote(p){
   return true;
 }
 let pacoteDaUrlFeito = false;
+// Pacote enviado pelo Nexo: a parte do Contas fica em pacotes_usuarios/{uid}.contas (caixa.js)
+let caixaFeita = false;
+async function aplicarCaixa(){
+  if(caixaFeita) return; caixaFeita = true;
+  try{
+    if(!window.Caixa) await new Promise(r=>{ window.addEventListener('caixa-pronta', r, {once:true}); setTimeout(r, 4000); });
+    if(!window.Caixa) return;
+    const p = await window.Caixa.ler('contas'); if(!p) return;
+    const dados = Object.assign({ tipo:'pacote-contas' }, p.dados);
+    if(await aplicarPacote(dados)){ await window.Caixa.marcar('contas'); avisar('Pacote do Nexo aplicado.'); }
+  }catch(e){ console.warn('Caixa de entrada:', e); }
+}
 async function aplicarPacoteDaUrl(){
   if(pacoteDaUrlFeito) return;
   const m = location.hash.match(/[#&]pacote=([^&]+)/);
@@ -2521,6 +2548,7 @@ if('serviceWorker' in navigator){
 
 <!-- ============ Módulo de nuvem (usa o cloud-sync.js do seu outro app) ============ -->
 <script type="module" src="cloud-sync.js"></script>
+<script type="module" src="caixa.js"></script>
 <script>
 function wireCloudSync(){
   if(!window.CloudSync){
@@ -2564,6 +2592,7 @@ function wireCloudSync(){
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderGastos(); renderCartoes(); renderOutras(); renderDashboard();
       aplicarPacoteDaUrl();   // pacote vindo por link: só depois de ter os dados da nuvem
+      aplicarCaixa();         // pacote enviado pelo Nexo (caixa de entrada)
       if(window.CloudSync.ouvirFiado){
         window.CloudSync.ouvirFiado(user.uid, c=>{ arNuvem = c; arErro = ''; renderAReceber(); },
           err=>{ arErro = err && err.code==='permission-denied' ? 'Sem permissão para ler o A Receber (regra de fiado_usuarios no Firestore).' : 'Não consegui ler o A Receber agora.'; renderAReceber(); });
