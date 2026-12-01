@@ -329,6 +329,8 @@
     transition:background .15s ease,color .15s ease;
   }
   .segmented button.active{background:var(--hero);color:#fff;font-weight:700;}
+  .segmented .seg-nova{display:inline-flex;align-items:center;justify-content:center;gap:4px;color:var(--hero);font-weight:700;}
+  .segmented .seg-nova .material-symbols-outlined{font-size:18px;}
   .sub-panel{display:none;}
   .sub-panel.active{display:block;}
 
@@ -861,7 +863,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
   <nav class="sidenav" id="sidenav">
     <button data-tab="dashboard" class="active"><span class="material-symbols-outlined">space_dashboard</span>Resumo</button>
     <button data-tab="gastos"><span class="material-symbols-outlined">receipt_long</span>Gastos Mensais</button>
-    <button data-tab="dividas"><span class="material-symbols-outlined">credit_card</span>Dívidas</button>
+    <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span>Dívidas</button>
   </nav>
 
   <main>
@@ -912,20 +914,18 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="details-body" id="dashCategoriaCard"></div>
       </details>
 
-      <h2 class="section-title"><span class="material-symbols-outlined">credit_card</span>Cartões de crédito</h2>
+      <h2 class="section-title"><span class="material-symbols-outlined">account_balance_wallet</span>Dívidas</h2>
       <div class="card debt-total">
         <div style="display:flex;align-items:center;gap:10px;">
           <span class="material-symbols-outlined" style="color:var(--red-500);">account_balance_wallet</span>
           <div>
             <div style="font-size:12px;color:var(--ink-soft);font-weight:600;">Total de dívidas em aberto</div>
-            <div style="font-size:11.5px;color:var(--ink-soft);">Cartões + outras dívidas</div>
+            <div style="font-size:11.5px;color:var(--ink-soft);" id="dashDivNomes">Dívidas cadastradas</div>
           </div>
         </div>
         <div class="value" id="statDividas" style="font-family:var(--font-mono);font-weight:700;font-size:17px;">R$ 0,00</div>
       </div>
       <div id="dashCartoesCard"></div>
-
-      <h2 class="section-title"><span class="material-symbols-outlined">receipt</span>Outras dívidas</h2>
       <div id="dashOutrasCard"></div>
       </div></div>
     </section>
@@ -982,13 +982,10 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
 
     <!-- ================= DÍVIDAS ================= -->
     <section class="tab-panel" id="tab-dividas">
-      <div class="segmented">
-        <button data-sub="cartoes" class="active">Cartões</button>
-        <button data-sub="outras">Outras dívidas</button>
-      </div>
+      <div class="segmented" id="divSeg"></div>
 
-      <!-- Cartões -->
-      <div class="sub-panel active" id="sub-cartoes">
+      <!-- Cartões (só aparece se houver cartão cadastrado) -->
+      <div class="sub-panel" id="sub-cartoes">
         <details class="card collapsible" open id="detCartoes">
           <summary><span class="material-symbols-outlined">credit_card</span><span class="sum-title">Cartões<span class="sum-extra"> cadastrados</span></span><span class="count" id="cartoesCount">0</span><span class="count sum-badge debt" id="cartoesSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="cartaoForm" aria-label="Adicionar cartão"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
           <div class="details-body">
@@ -1001,10 +998,10 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         </details>
       </div>
 
-      <!-- Outras dívidas -->
-      <div class="sub-panel" id="sub-outras">
+      <!-- Dívidas -->
+      <div class="sub-panel active" id="sub-outras">
         <details class="card collapsible" open id="detOutras">
-          <summary><span class="material-symbols-outlined">receipt</span><span class="sum-title">Dívidas<span class="sum-extra"> cadastradas</span></span><span class="count" id="outrasCount">0</span><span class="count sum-badge debt" id="outrasSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="outraForm" aria-label="Adicionar dívida"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
+          <summary><span class="material-symbols-outlined">receipt</span><span class="sum-title" id="outrasTitulo">Dívidas<span class="sum-extra"> cadastradas</span></span><span class="count" id="outrasCount">0</span><span class="count sum-badge debt" id="outrasSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="outraForm" aria-label="Adicionar dívida"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
           <div class="details-body">
             <div id="outrasList"></div>
             <div id="outrasEmpty" class="empty">
@@ -1021,7 +1018,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
 <nav class="tabbar">
   <button data-tab="dashboard" class="active"><span class="material-symbols-outlined">space_dashboard</span><span class="lbl">Resumo</span></button>
   <button data-tab="gastos"><span class="material-symbols-outlined">receipt_long</span><span class="lbl">Gastos</span></button>
-  <button data-tab="dividas"><span class="material-symbols-outlined">credit_card</span><span class="lbl">Dívidas</span></button>
+  <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span><span class="lbl">Dívidas</span></button>
 </nav>
 
 <!-- ================= PAINEL: NOVO LANÇAMENTO ================= -->
@@ -2070,13 +2067,36 @@ function linhaQuitacao(d){
   const t = terminoDivida(d); if(t) partes.push('termina '+t);
   return partes.length ? `<div class="debt-quit">${partes.join(' · ')}</div>` : '';
 }
+// Nome curto da dívida para os botões: "Financiamento da casa" → "Casa"
+function nomeCurtoDivida(n){
+  const s = String(n||'').replace(/^(financiamento|empr[eé]stimo|cons[oó]rcio)\s+(d[aoe]s?\s+)?/i,'').trim() || String(n||'');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+let divSel = null;   // dívida aberta na aba Dívidas ('cartoes' para os cartões)
+function renderDivSeg(){
+  const seg = document.getElementById('divSeg'); if(!seg) return;
+  if(divSel !== 'cartoes' && !state.outras.some(d=>d.id===divSel)) divSel = state.outras.length ? state.outras[0].id : (state.cartoes.length ? 'cartoes' : null);
+  if(divSel === 'cartoes' && !state.cartoes.length) divSel = state.outras.length ? state.outras[0].id : null;
+  seg.innerHTML = state.outras.map(d=>`<button type="button" data-div="${d.id}" class="${divSel===d.id?'active':''}">${escapeHtml(nomeCurtoDivida(d.nome))}</button>`).join('')
+    + (state.cartoes.length ? `<button type="button" data-div="cartoes" class="${divSel==='cartoes'?'active':''}">Cartões</button>` : '')
+    + `<button type="button" class="seg-nova" id="divNova"><span class="material-symbols-outlined">add</span>Nova dívida</button>`;
+  seg.querySelectorAll('[data-div]').forEach(b=>b.addEventListener('click', ()=>{ divSel = b.dataset.div; renderOutras(); }));
+  document.getElementById('divNova').addEventListener('click', ()=>{ document.querySelector('#tab-dividas .sum-add[data-open-form="outraForm"]').click(); });
+  document.getElementById('sub-cartoes').classList.toggle('active', divSel==='cartoes');
+  document.getElementById('sub-outras').classList.toggle('active', divSel!=='cartoes');
+}
 function renderOutras(){
+  renderDivSeg();
   const list = document.getElementById('outrasList');
   list.innerHTML='';
+  // o cartão mostra a dívida escolhida: nome no título e quanto falta no selo
+  const sel = state.outras.find(d=>d.id===divSel);
+  document.getElementById('outrasTitulo').innerHTML = sel ? escapeHtml(sel.nome) : 'Dívidas<span class="sum-extra"> cadastradas</span>';
+  document.getElementById('outrasCount').style.display = sel ? 'none' : '';
   document.getElementById('outrasCount').textContent = state.outras.length;
-  document.getElementById('outrasSum').textContent = brl(state.outras.reduce((s,d)=>s+Math.max(0,Number(d.total||0)-Number(d.pago||0)),0));
+  document.getElementById('outrasSum').textContent = brl(sel ? Math.max(0,Number(sel.total||0)-Number(sel.pago||0)) : state.outras.reduce((s,d)=>s+Math.max(0,Number(d.total||0)-Number(d.pago||0)),0));
   document.getElementById('outrasEmpty').style.display = state.outras.length ? 'none':'block';
-  state.outras.forEach(d=>{
+  state.outras.filter(d=>!divSel || divSel==='cartoes' || d.id===divSel).forEach(d=>{
     const pct = d.total>0 ? Math.min(100,(d.pago/d.total)*100) : 0;
     const card = document.createElement('div');
     card.className='card debt-card';
@@ -2262,8 +2282,10 @@ function renderDashboard(){
     (semData ? `<p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:12px 0 0;">${semData} lançamento(s) sem data não ${semData===1?'entrou':'entraram'} nessa conta — edite e adicione a data para incluir.</p>` : '');
 
   const cc = document.getElementById('dashCartoesCard');
+  const nomesDiv = state.outras.map(d=>nomeCurtoDivida(d.nome)).concat(state.cartoes.length ? ['cartões'] : []);
+  document.getElementById('dashDivNomes').textContent = nomesDiv.length ? nomesDiv.join(', ').replace(/, ([^,]*)$/, ' e $1') : 'Nenhuma dívida';
   if(state.cartoes.length===0){
-    cc.innerHTML = `<div class="card"><div class="empty"><span class="material-symbols-outlined">credit_card_off</span><p>Nenhum cartão cadastrado ainda.</p></div></div>`;
+    cc.innerHTML = '';   // sem cartões: o bloco some
   } else {
     const CC_CORES = ['#1d2b3a','#5b2a5e','#7a2e1f','#1f4e5f','#3a3f1c','#3b2f6b'];
     cc.innerHTML = `<div class="cc-scroll">` + state.cartoes.map((c,i)=>`
