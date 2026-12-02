@@ -1055,7 +1055,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
             <option>Alimentação</option><option>Transporte</option><option>Educação</option><option>Saúde</option>
             <option>Cartão de crédito</option><option>Impostos e taxas</option><option>Jurídico</option>
             <option>Consórcio</option><option>Empréstimos e financiamentos</option><option>Terrenos e imóveis</option>
-            <option>Lazer</option><option>Outros</option>
+            <option>Lazer</option><option>Empresa (MEI)</option><option>Outros</option>
           </select>
         </div>
         <div class="field"><label>Status</label>
@@ -2168,7 +2168,7 @@ const CAT_ICONES = {
       'Moradia':'home','Contas fixas':'bolt','Telefonia e Internet':'wifi','Alimentação':'shopping_cart',
       'Transporte':'directions_car','Educação':'school','Saúde':'medical_services','Cartão de crédito':'credit_card',
       'Impostos e taxas':'account_balance','Jurídico':'gavel','Consórcio':'groups',
-      'Empréstimos e financiamentos':'payments','Terrenos e imóveis':'landscape','Lazer':'celebration','Outros':'category'
+      'Empréstimos e financiamentos':'payments','Terrenos e imóveis':'landscape','Lazer':'celebration','Empresa (MEI)':'storefront','Outros':'category'
     };
 function renderDashboard(){
   document.getElementById('dashMonthLabel').textContent = monthLabelFor(currentDate);
@@ -2422,16 +2422,17 @@ async function aplicarPacote(p){
   Object.keys(grupos).forEach(k=>(p[k]||[]).forEach(x=>{ if(x && x.id){ const nn=[x.nome].concat(x.combina||[]).map(normN); const existe=(state[k]||[]).some(y=>y.id===x.id||nn.includes(normN(y.nome))); linhas.push((existe?'Atualizar ':'Incluir ')+grupos[k]+': '+(x.nome||x.id)); } }));
   const fks = Object.keys(p.fechamentos||{}).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort();
   fks.forEach(k=>{ const f = p.fechamentos[k]; linhas.push('Fechamento de '+MONTHS[Number(k.slice(5))-1].toLowerCase()+'/'+k.slice(0,4)+': saldo '+brl(f.saldoFim)+', investido '+brl(f.investido||0)+(f.itens&&f.itens.length?', '+f.itens.length+' lançamentos do extrato':'')); });
-  // ajustes: [{mes, lista:'rendas'|'despesas', id, set:{...}} | {..., remover:true} | {mes, removerMes:true}]
-  const ajs = (p.ajustes||[]).filter(a=>a && a.mes && state.gastos[a.mes] && (a.removerMes || ((state.gastos[a.mes][a.lista]||[]).some(x=>x.id===a.id))));
+  // ajustes: [{mes, lista:'rendas'|'despesas', id, set:{...}} | {..., remover:true} | {mes, removerMes:true} | {mes, lista, incluir:{...lançamento com id}}]
+  const ajs = (p.ajustes||[]).filter(a=>a && a.mes && (a.incluir ? (state.gastos[a.mes] && !(state.gastos[a.mes][a.lista]||[]).some(x=>x.id===a.incluir.id)) : state.gastos[a.mes] && (a.removerMes || ((state.gastos[a.mes][a.lista]||[]).some(x=>x.id===a.id)))));
   if(ajs.length){
-    const nR = ajs.filter(a=>a.remover).length, nM = ajs.filter(a=>a.removerMes).length, nS = ajs.length - nR - nM;
-    linhas.push('Ajustar lançamentos: ' + [nS ? nS+' corrigido'+(nS>1?'s':'') : '', nR ? nR+' duplicado'+(nR>1?'s':'')+' removido'+(nR>1?'s':'') : '', nM ? nM+' mês vazio removido' : ''].filter(Boolean).join(', ') + (p.ajustesTexto ? ' ('+p.ajustesTexto+')' : ''));
+    const nI = ajs.filter(a=>a.incluir).length, nR = ajs.filter(a=>a.remover).length, nM = ajs.filter(a=>a.removerMes).length, nS = ajs.length - nR - nM - nI;
+    linhas.push('Ajustar lançamentos: ' + [nI ? nI+' incluído'+(nI>1?'s':'') : '', nS ? nS+' corrigido'+(nS>1?'s':'') : '', nR ? nR+' duplicado'+(nR>1?'s':'')+' removido'+(nR>1?'s':'') : '', nM ? nM+' mês vazio removido' : ''].filter(Boolean).join(', ') + (p.ajustesTexto ? ' ('+p.ajustesTexto+')' : ''));
   }
   if(!linhas.length){ avisar('O pacote não tem itens.'); return false; }
   if(!(await confirmar('Incluir estes dados?', linhas.join('\n')+'\n\nO resto dos seus dados fica como está.'))) return false;
   Object.keys(grupos).forEach(k=>{ if((rem[k]||[]).length) state[k] = (state[k]||[]).filter(y=>!rem[k].includes(y.id)); });
   ajs.forEach(a=>{
+    if(a.incluir){ state.gastos[a.mes][a.lista].push(Object.assign({}, a.incluir)); return; }
     if(a.removerMes){ const m = state.gastos[a.mes]; if(m && !(m.rendas||[]).length && !(m.despesas||[]).length) delete state.gastos[a.mes]; return; }
     const l = state.gastos[a.mes][a.lista], i = l.findIndex(x=>x.id===a.id); if(i<0) return;
     if(a.remover) l.splice(i,1); else Object.assign(l[i], a.set||{});
