@@ -245,6 +245,22 @@
   .fech-grid .hol-cell.dest{grid-column:1/-1;border:1px solid var(--line);}
   .fech-grid .hol-cell.dest .vl{font-size:18px;}
   .fech-grid .vl.neg{color:var(--red-ink);} .fech-grid .vl.pos{color:var(--green-600);}
+  .cp-row{padding:10px 2px;border-bottom:1px solid var(--line);} .cp-row:last-child{border-bottom:0;}
+  .cp-row .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;}
+  .cp-row .top b{font-weight:600;min-width:0;} .cp-row .top .mono{font-family:var(--font-mono);font-weight:600;flex:none;}
+  .cp-bar{height:7px;border-radius:99px;background:var(--surface-2);margin-top:6px;overflow:hidden;}
+  .cp-bar i{display:block;height:100%;background:var(--green-600);border-radius:99px;}
+  .cp-row small{display:block;margin-top:4px;font-size:12px;color:var(--ink-soft);line-height:1.4;}
+  .cp-red .mid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;margin-top:8px;}
+  .cp-red .mid label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ink-soft);}
+  .cp-red .mid input{width:100%;min-width:0;box-sizing:border-box;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:0 10px;font:inherit;font-family:var(--font-mono);font-size:15px;}
+  .cp-red .eco{font-size:12.5px;text-align:right;color:var(--ink-soft);} .cp-red .eco b{display:block;font-family:var(--font-mono);font-size:15px;color:var(--green-600);}
+  .cp-tag{display:inline-block;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--surface-2);color:var(--ink-soft);margin-left:6px;}
+  .cp-fat{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px;} .cp-fat:last-child{border-bottom:0;}
+  .cp-fat span:last-child{font-family:var(--font-mono);font-weight:600;flex:none;} .cp-fat small{display:block;color:var(--ink-soft);font-size:11.5px;}
+  .cp-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;} .cp-form .full{grid-column:1/-1;}
+  .fh-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer;} .fh-row:last-child{border-bottom:0;}
+  .fh-row small{display:block;color:var(--ink-soft);font-size:11.5px;} .fh-row .v{font-family:var(--font-mono);font-weight:600;flex:none;text-align:right;}
   .fech-nota{margin:10px 2px 0;font-size:12px;color:var(--ink-soft);line-height:1.45;}
   .fech-itens{margin-top:12px;border-top:1px solid var(--line);}
   .fech-itens .it{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:13px;}
@@ -355,8 +371,8 @@
   .tabbar{
     position:fixed;left:0;right:0;bottom:0;z-index:40;
     background:var(--surface);border:1px solid var(--line);border-bottom:none;border-radius:22px 22px 0 0;
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;
-    padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));
     box-shadow:0 -8px 24px -14px rgba(0,0,0,.35);
   }
   .tabbar button[data-tab]{
@@ -863,6 +879,8 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
   <nav class="sidenav" id="sidenav">
     <button data-tab="dashboard" class="active"><span class="material-symbols-outlined">space_dashboard</span>Resumo</button>
     <button data-tab="gastos"><span class="material-symbols-outlined">receipt_long</span>Gastos Mensais</button>
+    <button data-tab="cartao"><span class="material-symbols-outlined">credit_card</span>Cartão principal</button>
+    <button data-tab="fechamento"><span class="material-symbols-outlined">account_balance</span>Fechamento</button>
     <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span>Dívidas</button>
   </nav>
 
@@ -974,10 +992,28 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         </div>
       </details>
 
+    </section>
+
+    <!-- ================= FECHAMENTO ================= -->
+    <section class="tab-panel" id="tab-fechamento">
+      <div class="month-switch">
+        <button id="fechPrevMonth" aria-label="Mês anterior"><span class="material-symbols-outlined">chevron_left</span></button>
+        <span class="label month-stack"><span id="fechMonthLabel">—</span><small class="periodo">fecha o mês com o saldo do banco</small></span>
+        <button id="fechNextMonth" aria-label="Próximo mês"><span class="material-symbols-outlined">chevron_right</span></button>
+      </div>
       <details class="card collapsible" id="detFech" open>
         <summary><span class="material-symbols-outlined">account_balance</span><span class="sum-title">Fechamento<span class="sum-extra"> do mês</span></span><span class="count sum-badge" id="fechBadge">aberto</span><button type="button" class="sum-add" id="fechEditar" aria-label="Informar saldo do fim do mês"><span class="material-symbols-outlined">edit</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body"><div id="fechBox"></div></div>
       </details>
+      <details class="card collapsible" id="detFechHist" open>
+        <summary><span class="material-symbols-outlined">history</span><span class="sum-title">Meses<span class="sum-extra"> fechados</span></span><span class="count" id="fechHistCount">0</span><span class="material-symbols-outlined chev">expand_more</span></summary>
+        <div class="details-body"><div id="fechHist"></div></div>
+      </details>
+    </section>
+
+    <!-- ================= CARTÃO PRINCIPAL ================= -->
+    <section class="tab-panel" id="tab-cartao">
+      <div id="cpBox"></div>
     </section>
 
     <!-- ================= DÍVIDAS ================= -->
@@ -1018,6 +1054,8 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
 <nav class="tabbar">
   <button data-tab="dashboard" class="active"><span class="material-symbols-outlined">space_dashboard</span><span class="lbl">Resumo</span></button>
   <button data-tab="gastos"><span class="material-symbols-outlined">receipt_long</span><span class="lbl">Gastos</span></button>
+  <button data-tab="cartao"><span class="material-symbols-outlined">credit_card</span><span class="lbl">Cartão</span></button>
+  <button data-tab="fechamento"><span class="material-symbols-outlined">account_balance</span><span class="lbl">Fechamento</span></button>
   <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span><span class="lbl">Dívidas</span></button>
 </nav>
 
@@ -1292,6 +1330,8 @@ function setTab(tab){
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p.id==='tab-'+tab));
   document.querySelectorAll('.sidenav button[data-tab], .tabbar button[data-tab]').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   if(tab==='dashboard') renderDashboard();
+  if(tab==='cartao') renderCartaoPrincipal();
+  if(tab==='fechamento') renderFechamento();
 }
 document.querySelectorAll('.sidenav button[data-tab], .tabbar button[data-tab]').forEach(b=>{
   b.addEventListener('click', ()=>setTab(b.dataset.tab));
@@ -1454,6 +1494,8 @@ document.getElementById('prevMonth').addEventListener('click', ()=>{
 document.getElementById('nextMonth').addEventListener('click', ()=>{
   currentDate.setMonth(currentDate.getMonth()+1); renderGastos();
 });
+document.getElementById('fechPrevMonth').addEventListener('click', ()=>{ currentDate.setDate(1); currentDate.setMonth(currentDate.getMonth()-1); renderGastos(); });
+document.getElementById('fechNextMonth').addEventListener('click', ()=>{ currentDate.setDate(1); currentDate.setMonth(currentDate.getMonth()+1); renderGastos(); });
 // Troca de mês direto no Dashboard (mesmo mês usado em Gastos Mensais)
 document.getElementById('dashPrevMonth').addEventListener('click', ()=>{
   currentDate.setDate(1); currentDate.setMonth(currentDate.getMonth()-1); renderGastos(); renderDashboard();
@@ -1686,6 +1728,7 @@ function mediaSemRegistro(ate, n){
 }
 function renderFechamento(){
   const box = document.getElementById('fechBox'); if(!box) return;
+  const fl = document.getElementById('fechMonthLabel'); if(fl) fl.textContent = monthLabelFor(currentDate);
   const key = monthKey(currentDate), x = fechDados(key) || { renda:0, gastos:0, sobra:0, ini:null, fim:null, inv:0, fechado:false, itens:[] };
   const nomeMes = MONTHS[currentDate.getMonth()].toLowerCase();
   const badge = document.getElementById('fechBadge');
@@ -1729,6 +1772,7 @@ function renderFechamento(){
       <button type="button" class="btn btn-primary" id="fechSalvar"><span class="material-symbols-outlined">check</span>Salvar fechamento</button></div>`;
   }
   box.innerHTML = h;
+  renderFechHist();
   const calcFim = () => {
     const aj = fechAjustes(key), real = pv(document.getElementById('fechFim').value), cs = document.getElementById('fechSal').checked;
     const sal = cs ? aj.sal : 0, fim = isNaN(real) ? NaN : Math.round((real - sal + aj.pagos)*100)/100;
@@ -1758,6 +1802,94 @@ document.getElementById('fechEditar').addEventListener('click', e=>{
   fechEditando = !fechEditando; document.getElementById('detFech').open = true; renderFechamento();
   if(fechEditando){ const i = document.getElementById('fechFim'); if(i) i.focus(); }
 });
+
+/* ============ Fechamento: meses já fechados ============ */
+function renderFechHist(){
+  const el = document.getElementById('fechHist'); if(!el) return;
+  const ks = Object.keys(state.gastos).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().reverse();
+  const it = ks.map(k=>({k, x:fechDados(k)})).filter(o=>o.x && o.x.fechado);
+  document.getElementById('fechHistCount').textContent = it.length;
+  el.innerHTML = it.length ? it.map(({k,x})=>`<div class="fh-row" data-k="${k}"><div>${MONTHS[Number(k.slice(5))-1]} de ${k.slice(0,4)}<small>${x.ignorar ? 'mês de transição, fora da média' : 'lançado '+brl(x.gastos)+' · sem registro '+brl(Math.max(0,x.sem))}</small></div><div class="v">${x.ignorar ? '—' : brl(x.gastos+Math.max(0,x.sem))}<small>custo real</small></div></div>`).join('')
+    : '<div class="empty"><span class="material-symbols-outlined">account_balance</span><p>Nenhum mês fechado ainda. Informe o saldo do banco no fim do mês.</p></div>';
+  el.querySelectorAll('.fh-row').forEach(r=>r.addEventListener('click', ()=>{ const [y,m]=r.dataset.k.split('-').map(Number); currentDate = new Date(y,m-1,1); renderGastos(); window.scrollTo({top:0,behavior:'smooth'}); }));
+}
+
+/* ============ Cartão principal ============
+   state.cartaoPrincipal = { nome, limite, periodos:[{mes:'AAAA-MM' (mês do vencimento), de, ate, total, cats:{cat:valor}, atipico, obs}],
+                              tetos:{cat:{valor, nota}} }
+   Os dados reais entram pelo pacote (Nexo) ou pelo botão "Adicionar fatura". Nada pessoal fica no código. */
+const CP_CATS = ['Mercado e padaria','Restaurante e delivery','Compras online','Combustível e estrada','Assinaturas e planos','Casa e carro','Pessoas e parcelas','Lazer e viagem','Saúde e outros'];
+let cpAdd = false;
+function cpPeriodos(){ const c = state.cartaoPrincipal; return c && Array.isArray(c.periodos) ? c.periodos.slice().sort((a,b)=>a.mes<b.mes?-1:1) : []; }
+function cpCategorias(ps){ const ex = new Set(); ps.forEach(p=>Object.keys(p.cats||{}).forEach(k=>ex.add(k))); return CP_CATS.concat([...ex].filter(k=>!CP_CATS.includes(k))); }
+function cpDados(){
+  const ps = cpPeriodos(); if(!ps.length) return null;
+  const nor = ps.filter(p=>!p.atipico), base = nor.length ? nor : ps, ult = ps[ps.length-1];
+  const med = f => base.reduce((s,p)=>s+Number(f(p)||0),0)/base.length;
+  const tetos = (state.cartaoPrincipal.tetos)||{};
+  const cats = cpCategorias(ps).map(n=>{ const m = med(p=>(p.cats||{})[n]), t = tetos[n] && Number(tetos[n].valor)>0 ? Number(tetos[n].valor) : null;
+    return { n, med:m, ult:Number((ult.cats||{})[n]||0), teto:t, nota:(tetos[n]||{}).nota||'', eco: t!=null ? Math.max(0,m-t) : 0 }; }).filter(c=>c.med>0 || c.ult>0 || c.teto!=null).sort((a,b)=>b.med-a.med);
+  const total = med(p=>p.total), eco = cats.reduce((s,c)=>s+c.eco,0);
+  return { ps, base, ult, cats, total, eco, nBase: base.length };
+}
+function cpMes(k){ return MONTHS[Number(k.slice(5))-1].slice(0,3).toLowerCase()+'/'+k.slice(2,4); }
+function cpData(d){ return d ? d.slice(8,10)+'/'+d.slice(5,7) : ''; }
+function renderCartaoPrincipal(){
+  const box = document.getElementById('cpBox'); if(!box) return;
+  const d = cpDados(), c = state.cartaoPrincipal || {};
+  if(!d){ box.innerHTML = `<div class="card"><div class="empty"><span class="material-symbols-outlined">credit_card</span><p>O cartão principal ainda não foi cadastrado. Importe o pacote pelo Nexo ou adicione uma fatura.</p></div></div>${cpFormHtml()}`; cpBind(); return; }
+  const dif = d.ult.total - d.total, cel = (lb,v,cls,x)=>`<div class="hol-cell${x?' '+x:''}"><span class="lb">${lb}</span><span class="vl${cls?' '+cls:''}">${v}</span></div>`;
+  const maxMed = Math.max(...d.cats.map(x=>x.med),1);
+  let h = `<div class="card"><div class="fech-grid">
+      ${cel('Média por mês', brl(d.total), '', '')}${cel('Última fatura ('+cpMes(d.ult.mes)+')', brl(d.ult.total), dif>50?'neg':dif<-50?'pos':'', '')}
+      ${d.eco>0 ? cel('Cortando nos tetos você economiza', brl(d.eco)+'/mês<span class="df">'+brl(d.eco*12)+' por ano · '+Math.round(d.eco/d.total*100)+'% do cartão</span>', 'pos', 'dest') : ''}</div>
+      <p class="fech-nota">${escapeHtml(c.nome||'Cartão principal')}${c.limite?' · limite '+brl(c.limite):''}. Média de ${d.nBase} ${d.nBase>1?'faturas':'fatura'}${d.ps.length>d.nBase?' (sem as marcadas como atípicas)':''}. A fatura entra no Contas pelo valor comprado, não só pelo que você paga por Pix.</p></div>`;
+  h += `<details class="card collapsible" open><summary><span class="material-symbols-outlined">monitoring</span><span class="sum-title">Onde<span class="sum-extra"> gasta mais</span></span><span class="material-symbols-outlined chev">expand_more</span></summary><div class="details-body">` +
+    d.cats.filter(x=>x.med>0).map(x=>`<div class="cp-row"><div class="top"><b>${escapeHtml(x.n)}</b><span class="mono">${brl(x.med)}</span></div><div class="cp-bar"><i style="width:${Math.max(3,x.med/maxMed*100)}%"></i></div><small>${Math.round(x.med/d.total*100)}% do cartão · última fatura ${brl(x.ult)}</small></div>`).join('') + `</div></details>`;
+  h += `<details class="card collapsible" open><summary><span class="material-symbols-outlined">savings</span><span class="sum-title">Onde<span class="sum-extra"> reduzir</span></span><span class="count sum-badge income">${brl(d.eco)}/mês</span><span class="material-symbols-outlined chev">expand_more</span></summary><div class="details-body">` +
+    d.cats.filter(x=>x.med>0).slice().sort((a,b)=>(b.eco-a.eco)||(b.med-a.med)).map(x=>`<div class="cp-row cp-red"><div class="top"><b>${escapeHtml(x.n)}</b><span class="mono">média ${brl(x.med)}</span></div>
+      <div class="mid"><label>Teto por mês<input type="text" inputmode="decimal" data-cat="${escapeHtml(x.n)}" value="${x.teto!=null?fmtIn(x.teto):''}" placeholder="sem teto"></label><span class="eco">${x.teto!=null ? (x.eco>0 ? 'economiza<b>'+brl(x.eco)+'</b>' : 'dentro do teto') : 'defina um teto'}</span></div>${x.nota?`<small>${escapeHtml(x.nota)}</small>`:''}</div>`).join('') +
+    `<p class="fech-nota">Toque no teto para mudar. O app guarda e recalcula a economia.</p></div></details>`;
+  h += `<details class="card collapsible" open><summary><span class="material-symbols-outlined">receipt_long</span><span class="sum-title">Faturas<span class="sum-extra"> do cartão</span></span><span class="count">${d.ps.length}</span><button type="button" class="sum-add" id="cpAddBtn" aria-label="Adicionar fatura"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary><div class="details-body">` +
+    d.ps.slice().reverse().map(p=>`<div class="cp-fat"><span>Vence em ${cpMes(p.mes)}${p.atipico?'<span class="cp-tag">atípica</span>':''}<small>compras de ${cpData(p.de)} a ${cpData(p.ate)}${p.obs?' · '+escapeHtml(p.obs):''}</small></span><span>${brl(p.total)}</span></div>`).join('') + cpFormHtml() + `</div></details>`;
+  box.innerHTML = h; cpBind();
+}
+function cpFormHtml(){
+  if(!cpAdd) return '';
+  const ps = cpPeriodos(), prox = ps.length ? addMesKey(ps[ps.length-1].mes,1) : monthKey(new Date());
+  return `<div class="cp-form"><div class="field full"><label>Mês do vencimento da fatura</label><input type="month" id="cpMes" value="${prox}"></div>
+    ${cpCategorias(ps).map((n,i)=>`<div class="field"><label>${escapeHtml(n)}</label><input type="text" inputmode="decimal" class="cpv" data-cat="${escapeHtml(n)}" placeholder="0,00"></div>`).join('')}
+    <label class="field full" style="flex-direction:row;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="cpAti">Fatura atípica (viagem, compra grande): fica fora da média</label>
+    <p class="fech-nota full" id="cpTot" style="grid-column:1/-1;margin:0">Total: R$ 0,00. Também entra como gasto no Contas daquele mês.</p>
+    <button type="button" class="btn btn-primary" id="cpSalvar" style="grid-column:1/-1;min-height:44px"><span class="material-symbols-outlined">check</span>Salvar fatura</button></div>`;
+}
+function cpBind(){
+  document.querySelectorAll('#cpBox .cp-red input[data-cat]').forEach(i=>i.addEventListener('change', ()=>{
+    const c = state.cartaoPrincipal; if(!c) return; c.tetos = c.tetos || {}; const n = i.dataset.cat, v = pv(i.value);
+    if(isNaN(v) || v<=0){ if(c.tetos[n]) delete c.tetos[n].valor; } else { c.tetos[n] = Object.assign(c.tetos[n]||{}, { valor: Math.round(v*100)/100 }); }
+    save(); renderCartaoPrincipal();
+  }));
+  const add = document.getElementById('cpAddBtn'); if(add) add.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); cpAdd = !cpAdd; renderCartaoPrincipal(); });
+  const tot = () => { let s=0; document.querySelectorAll('#cpBox .cpv').forEach(i=>{ const v=pv(i.value); if(!isNaN(v)) s+=v; }); const el=document.getElementById('cpTot'); if(el) el.textContent='Total: '+brl(s)+'. Também entra como gasto no Contas daquele mês.'; return s; };
+  document.querySelectorAll('#cpBox .cpv').forEach(i=>i.addEventListener('input', tot));
+  const sv = document.getElementById('cpSalvar'); if(sv) sv.addEventListener('click', ()=>{
+    const mes = document.getElementById('cpMes').value, cats = {}; let total = 0;
+    document.querySelectorAll('#cpBox .cpv').forEach(i=>{ const v = pv(i.value); if(!isNaN(v) && v>0){ cats[i.dataset.cat] = Math.round(v*100)/100; total += v; } });
+    if(!/^\d{4}-\d{2}$/.test(mes) || total<=0){ avisar('Informe o mês e pelo menos um valor.'); return; }
+    total = Math.round(total*100)/100;
+    const c = state.cartaoPrincipal = state.cartaoPrincipal || { nome:'Cartão principal', periodos:[], tetos:{} };
+    c.periodos = (c.periodos||[]).filter(p=>p.mes!==mes).concat([{ mes, total, cats, atipico: document.getElementById('cpAti').checked }]);
+    cpLancar(mes, total);
+    cpAdd = false; save(); renderCartaoPrincipal(); renderGastos(); renderDashboard();
+  });
+}
+// a fatura também vira despesa do mês (um lançamento por fatura, reconhecido por origem)
+function cpLancar(mes, total){
+  const m = getMonthData(mes); if(m.despesas.some(x=>x.origem==='cartao-principal-resto')) return;
+  const ex = m.despesas.find(x=>x.origem==='cartao-principal');
+  if(ex){ ex.valor = total; return; }
+  m.despesas.push({ id:uid(), desc:'Cartão principal (fatura)', categoria:'Cartão de crédito', valor:total, status:'pendente', vencimento:mes+'-03', origem:'cartao-principal' });
+}
 
 // Atualiza quando o Holerite grava neste aparelho/navegador (mesmo site)
 window.addEventListener('storage', e=>{ if(e.key==='holerite_resumo_v1') renderHolerite(); });
@@ -2428,9 +2560,20 @@ async function aplicarPacote(p){
     const nI = ajs.filter(a=>a.incluir).length, nR = ajs.filter(a=>a.remover).length, nM = ajs.filter(a=>a.removerMes).length, nS = ajs.length - nR - nM - nI;
     linhas.push('Ajustar lançamentos: ' + [nI ? nI+' incluído'+(nI>1?'s':'') : '', nS ? nS+' corrigido'+(nS>1?'s':'') : '', nR ? nR+' duplicado'+(nR>1?'s':'')+' removido'+(nR>1?'s':'') : '', nM ? nM+' mês vazio removido' : ''].filter(Boolean).join(', ') + (p.ajustesTexto ? ' ('+p.ajustesTexto+')' : ''));
   }
+  const cp = p.cartaoPrincipal && Array.isArray(p.cartaoPrincipal.periodos) ? p.cartaoPrincipal : null;
+  if(cp) linhas.push('Cartão principal: '+cp.periodos.length+' fatura'+(cp.periodos.length>1?'s':'')+' com gasto por categoria e tetos de redução');
   if(!linhas.length){ avisar('O pacote não tem itens.'); return false; }
   if(!(await confirmar('Incluir estes dados?', linhas.join('\n')+'\n\nO resto dos seus dados fica como está.'))) return false;
   Object.keys(grupos).forEach(k=>{ if((rem[k]||[]).length) state[k] = (state[k]||[]).filter(y=>!rem[k].includes(y.id)); });
+  if(cp){
+    // faturas entram por mês (as novas substituem as do mesmo mês); tetos já definidos pelo usuário não são sobrescritos
+    const c = state.cartaoPrincipal = state.cartaoPrincipal || { periodos:[], tetos:{} };
+    c.nome = cp.nome || c.nome; if(cp.limite) c.limite = cp.limite;
+    const nov = new Set(cp.periodos.map(x=>x.mes));
+    c.periodos = (c.periodos||[]).filter(x=>!nov.has(x.mes)).concat(cp.periodos.map(x=>Object.assign({}, x)));
+    c.tetos = c.tetos || {};
+    Object.keys(cp.tetos||{}).forEach(n=>{ const t = cp.tetos[n]||{}; const a = c.tetos[n] || {}; c.tetos[n] = { valor: a.valor != null ? a.valor : t.valor, nota: t.nota != null ? t.nota : a.nota }; });
+  }
   ajs.forEach(a=>{
     if(a.incluir){ state.gastos[a.mes][a.lista].push(Object.assign({}, a.incluir)); return; }
     if(a.removerMes){ const m = state.gastos[a.mes]; if(m && !(m.rendas||[]).length && !(m.despesas||[]).length) delete state.gastos[a.mes]; return; }
