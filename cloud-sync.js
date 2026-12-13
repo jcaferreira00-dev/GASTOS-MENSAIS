@@ -111,6 +111,25 @@ window.CloudSync = {
     }, (erro) => { if (aoFalhar) aoFalhar(erro); });
   },
 
+  // Lê (só leitura) o Meu Bolso em meubolso_usuarios/{uid} (campo "dadosJson": envelopes, transacoes, config).
+  ouvirBolso(uid, callback, aoFalhar) {
+    return onSnapshot(doc(db, "meubolso_usuarios", uid), (snap) => {
+      let r = null;
+      try {
+        const d = snap.exists() ? snap.data() : null;
+        const j = d && d.dadosJson ? JSON.parse(d.dadosJson) : null;
+        if (j && Array.isArray(j.transacoes)) r = { transacoes: j.transacoes, envelopes: Array.isArray(j.envelopes) ? j.envelopes : [], config: j.config || {}, ts: Number(d.atualizadoEm || 0) };
+      } catch (e) {}
+      callback(r);
+    }, (erro) => { if (aoFalhar) aoFalhar(erro); });
+  },
+
+  // Avisa o A Receber que uma renda foi recebida: grava só o campo "pedidos" de fiado_usuarios/{uid}
+  // (o A Receber nunca mexe nesse campo ao salvar as cobranças, então nada é sobrescrito).
+  async pedirRecebimento(uid, chave, pedido) {
+    await setDoc(doc(db, "fiado_usuarios", uid), { pedidos: { [chave]: pedido } }, { merge: true });
+  },
+
   pararDeOuvir() {
     if (pararDeOuvirSnapshot) {
       pararDeOuvirSnapshot();

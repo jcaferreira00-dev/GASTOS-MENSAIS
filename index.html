@@ -239,6 +239,11 @@
   .hol-ok .material-symbols-outlined{font-size:18px;}
   .hol-card .btn{width:100%;margin-top:12px;min-height:44px;}
   .hol-erro{margin-top:10px;font-size:12px;color:var(--ink-soft);}
+  .hol-cell .ar-btn{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;margin-top:8px;min-height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--green-600);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+  .hol-cell .ar-btn .material-symbols-outlined{font-size:16px;}
+  .hol-cell .ar-btn:active{opacity:.7;}
+  .hol-card .btn.ghost-ar{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  .bolso-nota{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--ink-soft);}
   /* Fechamento do mês */
   .fech-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
   .fech-grid .hol-cell{background:var(--surface-2);}
@@ -983,6 +988,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
       <details class="card collapsible" id="detGastos" open>
         <summary><span class="material-symbols-outlined">trending_down</span><span class="sum-title">Gastos</span><span class="count" id="gastoCount">0</span><span class="count sum-badge expense" id="gastoSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="gastoForm" aria-label="Adicionar gasto"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body">
+          <div id="bolsoCard" class="hol-card" style="display:none;margin-bottom:12px;"></div>
           <div class="filtro-chip" id="gastoFiltroChip" style="display:none;"><span id="gastoFiltroLabel">Mostrando: atrasadas</span><button type="button" id="gastoFiltroLimpar" aria-label="Mostrar todas"><span class="material-symbols-outlined">close</span>Mostrar todas</button></div>
           <div id="gastoList" style="margin-top:12px;"></div>
           <div id="gastoEmpty" class="empty">
@@ -1149,6 +1155,15 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
     <h3 id="cfTitulo"></h3>
     <p></p>
     <div class="acts"><button type="button" class="btn btn-ghost" id="cfNao">Cancelar</button><button type="button" class="btn btn-danger" id="cfSim">Confirmar</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="diaOverlay">
+  <div class="modal">
+    <div class="ic neutro"><span class="material-symbols-outlined">event_available</span></div>
+    <h3 id="diaTitulo"></h3>
+    <p id="diaTexto" style="white-space:pre-line;"></p>
+    <div class="field" style="text-align:left;margin:4px 0 14px;"><label for="diaCampo">Dia em que recebeu</label><input type="date" id="diaCampo"></div>
+    <div class="acts"><button type="button" class="btn btn-ghost" id="diaNao">Cancelar</button><button type="button" class="btn btn-primary" id="diaSim">Confirmar</button></div>
   </div>
 </div>
 <div id="avisoToast"><span class="material-symbols-outlined">check_circle</span><span id="avisoMsg"></span></div>
@@ -1608,6 +1623,8 @@ function arPessoas(){
   const r = !local ? n : !n ? local : (Number(n.updatedAt||0) >= Number(local.updatedAt||0) ? n : local);
   return r ? r.pessoas : null;
 }
+// Dia em que o A Receber registrou o recebimento daquele mês (p.diasRecebido[AAAA-MM] = { dia, valor })
+function diaRecebido(p, key){ const i = p.diasRecebido && p.diasRecebido[key]; return i && i.dia ? i.dia : null; }
 function partesAReceber(key){
   const P = arPessoas(); if(!P) return null;
   const [y,m] = key.split('-').map(Number), out = [];
@@ -1615,19 +1632,19 @@ function partesAReceber(key){
     if(!p || !p.nome) return;
     const v = Number(p.valor)||0, dia = Number(p.diaVencimento)||0;
     if(p.tipo==='mensal' && p.periodicidade!=='anual'){
-      if(v>0) out.push({ id:p.id, nome:p.nome, tipo: p.contrato ? 'contrato' : 'mensal', valor:v, dia, recebido: p.cicloMes===key && p.status==='pago' });
+      if(v>0) out.push({ id:p.id, nome:p.nome, tipo: p.contrato ? 'contrato' : 'mensal', valor:v, dia, recebido: p.cicloMes===key && p.status==='pago', diaRec: diaRecebido(p,key) });
     } else if(p.tipo==='mensal' && p.periodicidade==='anual'){
-      if(v>0 && Number(p.mesVencimento)===m) out.push({ id:p.id, nome:p.nome, tipo:'anual', valor:v, dia, recebido: p.status==='pago' });
+      if(v>0 && Number(p.mesVencimento)===m) out.push({ id:p.id, nome:p.nome, tipo:'anual', valor:v, dia, recebido: p.status==='pago', diaRec: diaRecebido(p,key) });
     } else if(p.tipo==='parcelado'){
       let tot = p.parcelasTotal, pg = p.parcelasPagas;
       if(tot==null || pg==null){ tot = v>0 ? Math.round((Number(p.valorTotal)||0)/v) : 0; pg = v>0 ? Math.round(((Number(p.valorTotal)||0)-(Number(p.valorRestante)||0))/v) : 0; }
       const pagoMes = pg>0 && p.cicloMes===key;
       const diaP = dia || Number((p.primeiraParcela||'').slice(8,10)) || 0;   // parcelado guarda o dia na data da 1ª parcela
       // só a partir do mês da 1ª parcela
-      if(v>0 && p.status!=='quitado' && (tot-pg>0 || pagoMes) && !((p.primeiraParcela||'').slice(0,7) > key)) out.push({ id:p.id, nome:p.nome, tipo:'parcelado', valor:v, dia: diaP, recebido: pagoMes, info: (pagoMes?pg:pg+1)+'/'+tot });
+      if(v>0 && p.status!=='quitado' && (tot-pg>0 || pagoMes) && !((p.primeiraParcela||'').slice(0,7) > key)) out.push({ id:p.id, nome:p.nome, tipo:'parcelado', valor:v, dia: diaP, recebido: pagoMes, diaRec: diaRecebido(p,key), info: (pagoMes?pg:pg+1)+'/'+tot });
     } else if(p.tipo==='unico'){
       const tv = Number(p.valorTotal)||0, venc = (p.vencimento||'').slice(0,7), pg = (p.pagoEm||'').slice(0,7);
-      if(tv>0 && ((p.status!=='pago' && venc===key) || (p.status==='pago' && pg===key))) out.push({ id:p.id, nome:p.nome, tipo:'unico', valor:tv, dia: venc===key ? Number(p.vencimento.slice(8,10)) : 0, recebido: p.status==='pago' });
+      if(tv>0 && ((p.status!=='pago' && venc===key) || (p.status==='pago' && pg===key))) out.push({ id:p.id, nome:p.nome, tipo:'unico', valor:tv, dia: venc===key ? Number(p.vencimento.slice(8,10)) : 0, recebido: p.status==='pago', diaRec: diaRecebido(p,key) });
     }
   });
   return out;
@@ -1641,6 +1658,97 @@ function arManual(lista, p){
   return lista.find(r => !r.origem && Math.abs(Number(r.valor||0)-p.valor) < 0.01 &&
     ((pri && pri.length > 2 && n(r.desc).includes(pri)) || (p.tipo==='contrato' && /alug/.test(n(r.desc))) || (p.tipo==='parcelado' && /emprest/.test(n(r.desc)))));
 }
+const mesAtualReal = ()=> monthKey(new Date());
+const pad2 = n => String(n).padStart(2,'0');
+const isoHoje = ()=>{ const d = new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); };
+// dia sugerido ao receber: hoje (no mês atual) ou o dia do vencimento (outros meses)
+function diaPadraoAReceber(key, p){
+  if(key===mesAtualReal()) return isoHoje();
+  const [y,m] = key.split('-').map(Number);
+  return key+'-'+pad2(Math.min(p.dia||10, new Date(y,m,0).getDate()));
+}
+// pergunta o dia em que recebeu (limitado ao mês aberto); devolve AAAA-MM-DD ou null
+let diaRes = null;
+function pedirDia(titulo, texto, padrao, key){
+  return new Promise(res=>{
+    diaRes = res;
+    const [y,m] = key.split('-').map(Number), ult = new Date(y,m,0).getDate();
+    document.getElementById('diaTitulo').textContent = titulo;
+    document.getElementById('diaTexto').textContent = texto;
+    const c = document.getElementById('diaCampo');
+    c.min = key+'-01'; c.max = key+'-'+pad2(ult); c.value = padrao;
+    document.getElementById('diaOverlay').classList.add('open');
+  });
+}
+function fecharDia(ok){
+  document.getElementById('diaOverlay').classList.remove('open');
+  if(!diaRes) return; const r = diaRes; diaRes = null;
+  const v = document.getElementById('diaCampo').value;
+  r(ok && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+}
+document.getElementById('diaNao').addEventListener('click', ()=>fecharDia(false));
+document.getElementById('diaSim').addEventListener('click', ()=>fecharDia(true));
+document.getElementById('diaOverlay').addEventListener('click', e=>{ if(e.target.id==='diaOverlay') fecharDia(false); });
+
+function descRendaAR(p){
+  return p.nome + (p.tipo==='contrato' ? ' (aluguel)' : p.tipo==='parcelado' ? ' (parcela '+(p.info||'')+')' : '');
+}
+function marcarAplicado(p, key, dia){ state.arAplicados = state.arAplicados || {}; state.arAplicados[p.id+'|'+key] = dia; }
+// Avisa o A Receber (só no mês atual: lá o recebimento é sempre do mês corrente)
+async function avisarAReceber(p, key, dia){
+  if(key!==mesAtualReal()){ avisar('Lançado na renda. O A Receber só é marcado no mês atual.'); return; }
+  if(p.recebido) return;
+  if(!currentUser || !window.CloudSync || !window.CloudSync.pedirRecebimento){ avisar('Lançado na renda. Entre na conta para marcar também no A Receber.'); return; }
+  const chave = 'p'+String(p.id).replace(/[^A-Za-z0-9]/g,'')+'_'+key.replace('-','');
+  try{ await window.CloudSync.pedirRecebimento(currentUser.uid, chave, { pessoaId:p.id, mes:key, dia, valor:p.valor, criadoEm:Date.now() }); avisar(p.nome+': lançado na renda e marcado no A Receber.'); }
+  catch(e){ console.warn('Pedido ao A Receber:', e); avisar('Lançado na renda, mas não consegui marcar no A Receber'+(e&&e.code==='permission-denied'?' (falta permissão de escrita em fiado_usuarios no Firestore).':' agora.')); }
+}
+// Lança UMA renda do A Receber
+async function lancarAReceber(id){
+  const key = monthKey(currentDate), p = (partesAReceber(key)||[]).find(x=>x.id===id); if(!p) return;
+  const lista = getMonthData(key).rendas;
+  const item = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, p);
+  if(item && Math.abs(Number(item.valor||0)-p.valor) >= 0.01){   // só o valor mudou: atualiza sem perguntar
+    item.valor = p.valor; item.origem = 'areceber-'+p.id; lockMonth(key); save(); renderGastos(); renderDashboard(); return;
+  }
+  const padrao = item && item.data ? item.data : diaPadraoAReceber(key, p);
+  const dia = await pedirDia(item ? 'Marcar como recebido?' : 'Lançar na renda?', `${p.nome}: ${brl(p.valor)}\n`+(item ? 'Já está na renda; marca como recebido no A Receber.' : 'Entra na renda e fica como recebido no A Receber.'), padrao, key);
+  if(!dia) return;
+  if(item) item.origem = 'areceber-'+p.id;
+  else lista.push({ id:uid(), desc:descRendaAR(p), valor:p.valor, data:dia, origem:'areceber-'+p.id });
+  marcarAplicado(p, key, dia);
+  lockMonth(key); save(); renderGastos(); renderDashboard();
+  await avisarAReceber(p, key, dia);
+}
+// Lança TODAS as pendentes de uma vez (também marca como recebidas no A Receber)
+async function aplicarAReceber(){
+  const key = monthKey(currentDate), partes = partesAReceber(key); if(!partes) return;
+  const lista = getMonthData(key).rendas, hojeIso = isoHoje(), atual = key===mesAtualReal();
+  const pend = partes.filter(p=>{ const it = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, p); return !it || Math.abs(Number(it.valor||0)-p.valor) >= 0.01; });
+  if(!pend.length) return;
+  if(!(await confirmar('Lançar todas na renda?', `${pend.length} ${pend.length===1?'renda':'rendas'} do A Receber ${pend.length===1?'entra':'entram'} na renda e ${atual?'ficam':'fica'} marcadas como recebidas no A Receber. Para marcar só algumas, use o botão de cada uma.`))) return;
+  const [y,m] = key.split('-').map(Number), ultimo = new Date(y, m, 0).getDate();
+  const avisos = [];
+  pend.forEach(p=>{
+    const item = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, p);
+    let dia = key+'-'+pad2(Math.min(p.dia || 10, ultimo));
+    if(atual && dia > hojeIso) dia = hojeIso;   // receber não pode ser no futuro
+    if(item){ item.valor = p.valor; item.origem = 'areceber-'+p.id; }
+    else lista.push({ id:uid(), desc:descRendaAR(p), valor:p.valor, data:dia, origem:'areceber-'+p.id });
+    marcarAplicado(p, key, item && item.data ? item.data : dia);
+    avisos.push([p, item && item.data ? item.data : dia]);
+  });
+  lockMonth(key); save(); renderGastos(); renderDashboard();
+  if(atual && currentUser && window.CloudSync && window.CloudSync.pedirRecebimento){
+    let falhou = false;
+    for(const [p,dia] of avisos){
+      if(p.recebido) continue;
+      try{ await window.CloudSync.pedirRecebimento(currentUser.uid, 'p'+String(p.id).replace(/[^A-Za-z0-9]/g,'')+'_'+key.replace('-',''), { pessoaId:p.id, mes:key, dia, valor:p.valor, criadoEm:Date.now() }); }
+      catch(e){ falhou = true; console.warn('Pedido ao A Receber:', e); }
+    }
+    avisar(falhou ? 'Lançado na renda, mas não consegui marcar tudo no A Receber.' : 'Lançado na renda e marcado no A Receber.');
+  }
+}
 function renderAReceber(){
   const box = document.getElementById('arCard'); if(!box) return;
   const key = monthKey(currentDate), partes = partesAReceber(key);
@@ -1648,40 +1756,102 @@ function renderAReceber(){
     box.innerHTML = arErro ? `<div class="hol-head"><span class="material-symbols-outlined">handshake</span>A Receber</div><div class="hol-erro">${escapeHtml(arErro)}</div>` : '';
     return; }
   const lista = getMonthData(key).rendas;
-  let pendente = false;
+  let pendente = 0;
   const cells = partes.map(p=>{
     const atual = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, p);
     const igual = atual && Math.abs(Number(atual.valor||0)-p.valor) < 0.01;
-    if(!igual) pendente = true;
-    const df = igual ? `<span class="df">${p.recebido ? 'recebido · na renda' : 'na renda'}</span>`
-      : atual ? `<span class="df muda">hoje: ${brl(atual.valor)}</span>` : '<span class="df muda">ainda não lançado</span>';
-    return `<div class="hol-cell"><span class="lb">${escapeHtml(p.nome)} · ${AR_TIPO[p.tipo]||''}${p.info?' '+p.info:''}${p.dia?' · dia '+p.dia:''}</span><span class="vl">${brl(p.valor)}</span>${df}</div>`;
+    if(!igual) pendente++;
+    const df = igual ? `<span class="df">${p.recebido ? 'recebido · na renda' : 'na renda · falta marcar recebido'}</span>`
+      : atual ? `<span class="df muda">hoje: ${brl(atual.valor)}</span>` : `<span class="df muda">${p.recebido ? 'recebido · fora da renda' : 'ainda não lançado'}</span>`;
+    const btn = !igual ? `<button type="button" class="ar-btn" data-ar="${escapeHtml(p.id)}"><span class="material-symbols-outlined">${atual ? 'sync' : 'add_circle'}</span>${atual ? 'Atualizar valor' : 'Lançar'}</button>`
+      : !p.recebido ? `<button type="button" class="ar-btn" data-ar="${escapeHtml(p.id)}"><span class="material-symbols-outlined">task_alt</span>Marcar recebido</button>` : '';
+    return `<div class="hol-cell"><span class="lb">${escapeHtml(p.nome)} · ${AR_TIPO[p.tipo]||''}${p.info?' '+p.info:''}${p.dia?' · dia '+p.dia:''}</span><span class="vl">${brl(p.valor)}</span>${df}${btn}</div>`;
   }).join('');
   box.style.display = 'block';
   box.innerHTML = `<div class="hol-head"><span class="material-symbols-outlined">handshake</span>Do A Receber<small>aluguel, empréstimos e mensais</small></div>
     <div class="hol-grid">${cells}</div>
-    ${pendente
-      ? `<button type="button" class="btn btn-primary" id="arAplicar"><span class="material-symbols-outlined">sync</span>Lançar na renda de ${MONTHS[currentDate.getMonth()].toLowerCase()}</button>`
-      : `<div class="hol-ok"><span class="material-symbols-outlined">check_circle</span>Renda do mês igual ao A Receber</div>`}`;
+    ${pendente > 1
+      ? `<button type="button" class="btn btn-primary ghost-ar" id="arAplicar"><span class="material-symbols-outlined">sync</span>Lançar todas (${pendente}) em ${MONTHS[currentDate.getMonth()].toLowerCase()}</button>`
+      : pendente===0 ? `<div class="hol-ok"><span class="material-symbols-outlined">check_circle</span>Renda do mês igual ao A Receber</div>` : ''}`;
+  box.querySelectorAll('.ar-btn').forEach(b=>b.addEventListener('click', ()=>lancarAReceber(b.dataset.ar)));
   const bt = document.getElementById('arAplicar');
   if(bt) bt.addEventListener('click', aplicarAReceber);
 }
-function aplicarAReceber(){
-  const key = monthKey(currentDate), partes = partesAReceber(key); if(!partes) return;
-  const lista = getMonthData(key).rendas;
-  const [y,m] = key.split('-').map(Number), ultimo = new Date(y, m, 0).getDate();
-  partes.forEach(p=>{
-    const item = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, p);
-    const dia = Math.min(p.dia || 10, ultimo);
-    if(item){ item.valor = p.valor; item.origem = 'areceber-'+p.id; }
-    else lista.push({ id:uid(), desc: p.nome + (p.tipo==='contrato' ? ' (aluguel)' : p.tipo==='parcelado' ? ' (parcela '+(p.info||'')+')' : ''), valor:p.valor,
-      data: key+'-'+String(dia).padStart(2,'0'), origem:'areceber-'+p.id });
+/* Recebido lá no A Receber (que pergunta o dia) → entra aqui na renda do mês, uma vez só.
+   state.arAplicados guarda o que já entrou, para uma renda apagada de propósito não voltar. */
+function sincronizarRecebidos(){
+  const P = arPessoas(); if(!P) return false;
+  state.arAplicados = state.arAplicados || {};
+  let mudou = false;
+  P.forEach(p=>{
+    if(!p || !p.id || !p.diasRecebido) return;
+    Object.keys(p.diasRecebido).forEach(mes=>{
+      const info = p.diasRecebido[mes], v = Number(info && info.valor)||0;
+      if(!info || !/^\d{4}-\d{2}-\d{2}$/.test(info.dia||'') || v<=0 || state.arAplicados[p.id+'|'+mes]) return;
+      const tipo = p.tipo==='mensal' ? (p.periodicidade==='anual' ? 'anual' : p.contrato ? 'contrato' : 'mensal') : p.tipo;
+      const parte = { id:p.id, nome:p.nome, tipo, valor:v, info: p.tipo==='parcelado' ? (p.parcelasPagas||0)+'/'+(p.parcelasTotal||0) : '' };
+      const lista = getMonthData(mes).rendas;
+      const item = lista.find(r=>r.origem==='areceber-'+p.id) || arManual(lista, parte);
+      if(item) item.origem = 'areceber-'+p.id;
+      else lista.push({ id:uid(), desc:descRendaAR(parte), valor:v, data:info.dia, origem:'areceber-'+p.id });
+      state.arAplicados[p.id+'|'+mes] = info.dia;
+      lockMonth(mes); mudou = true;
+    });
   });
-  lockMonth(key);
-  save();
-  renderGastos(); renderDashboard();
+  return mudou;
 }
-window.addEventListener('storage', e=>{ if(e.key==='caderneta_pessoas_v2' || e.key==='caderneta_updatedAt_v2') renderAReceber(); });
+function aoMudarAReceber(){
+  if(sincronizarRecebidos()){ save(); renderGastos(); renderDashboard(); }
+  else renderAReceber();
+}
+
+/* ============ Integração com o Meu Bolso (só leitura) ============ */
+// O que se gasta no Meu Bolso sai da sobra do mês (Saldo disponível, fechamento e quinzenas).
+// O mês segue o período do Meu Bolso (dia de fechamento dos Ajustes de lá).
+let bolsoNuvem = null, bolsoErro = '';
+function bolsoDados(){
+  let local = null;
+  try{
+    const tr = JSON.parse(localStorage.getItem('bolsos_transacoes')||'null');
+    if(Array.isArray(tr)){
+      const en = JSON.parse(localStorage.getItem('bolsos_envelopes')||'null'), cf = JSON.parse(localStorage.getItem('bolsos_config')||'null');
+      local = { transacoes:tr, envelopes:Array.isArray(en)?en:[], config:cf||{}, ts:Number(localStorage.getItem('bolsos_nuvem_ts')||0) };
+    }
+  }catch(e){}
+  const n = bolsoNuvem;
+  return !local ? n : !n ? local : (Number(n.ts||0) >= Number(local.ts||0) ? n : local);
+}
+function bolsoGasto(key){
+  const d = bolsoDados(); if(!d) return null;
+  const dia = Number(d.config && d.config.diaFechamento) || 1, [y,m] = key.split('-').map(Number);
+  const sd = Math.min(dia, new Date(y, m, 0).getDate());
+  const ini = new Date(y, m-1, sd), fim = new Date(y, m, sd); fim.setDate(fim.getDate()-1);
+  const iso = x => x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate());
+  const i0 = iso(ini), f0 = iso(fim);
+  const tx = d.transacoes.filter(t=>t && t.data && String(t.data).slice(0,10)>=i0 && String(t.data).slice(0,10)<=f0 && Number(t.valor)>0).map(t=>({ ...t, data:String(t.data).slice(0,10) }));
+  const por = {};
+  tx.forEach(t=>{ por[t.envelopeId] = (por[t.envelopeId]||0) + Number(t.valor); });
+  const itens = Object.keys(por).map(id=>{ const e = d.envelopes.find(x=>x.id===id); return { nome: e ? e.nome : 'Envelope excluído', valor: Math.round(por[id]*100)/100 }; }).sort((a,b)=>b.valor-a.valor);
+  return { total: Math.round(tx.reduce((s,t)=>s+Number(t.valor),0)*100)/100, itens, tx, ini:i0, fim:f0 };
+}
+function renderBolso(){
+  const box = document.getElementById('bolsoCard'); if(!box) return;
+  const key = monthKey(currentDate), g = bolsoGasto(key);
+  if(!g){ box.style.display = bolsoErro ? 'block' : 'none';
+    box.innerHTML = bolsoErro ? `<div class="hol-head"><span class="material-symbols-outlined">wallet</span>Meu Bolso</div><div class="hol-erro">${escapeHtml(bolsoErro)}</div>` : '';
+    return; }
+  const br = s => s.slice(8,10)+'/'+s.slice(5,7);
+  const cells = `<div class="hol-cell"><span class="lb">Gasto no Meu Bolso</span><span class="vl">${brl(g.total)}</span><span class="df">${g.total>0 ? 'já descontado da sobra' : 'nada gasto neste período'}</span></div>`
+    + g.itens.slice(0,5).map(i=>`<div class="hol-cell"><span class="lb">${escapeHtml(i.nome)}</span><span class="vl">${brl(i.valor)}</span></div>`).join('');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="hol-head"><span class="material-symbols-outlined">wallet</span>Do Meu Bolso<small>${br(g.ini)} a ${br(g.fim)}</small></div>
+    <div class="hol-grid">${cells}</div>
+    ${g.itens.length>5 ? `<p class="bolso-nota">+ ${g.itens.length-5} envelope(s) menores, já somados no total.</p>` : ''}`;
+}
+window.addEventListener('storage', e=>{
+  if(e.key==='caderneta_pessoas_v2' || e.key==='caderneta_updatedAt_v2') aoMudarAReceber();
+  if(e.key==='bolsos_transacoes' || e.key==='bolsos_config' || e.key==='bolsos_nuvem_ts'){ renderGastos(); renderDashboard(); }
+});
 
 /* ============ Fechamento do mês (30/11/2026) ============
    Um número por mês fecha a conta, sem lançar cada Pix: o saldo do Bradesco no último dia.
@@ -1699,7 +1869,8 @@ function fechDados(key){
   const d = state.gastos[key]; if(!d) return null;
   const f = d.fechamento || {};
   const renda = (d.rendas||[]).reduce((s,i)=>s+Number(i.valor||0),0);
-  const gastos = (d.despesas||[]).reduce((s,i)=>s+Number(i.valor||0),0);
+  const bg = bolsoGasto(key);
+  const gastos = (d.despesas||[]).reduce((s,i)=>s+Number(i.valor||0),0) + (bg ? bg.total : 0);   // Meu Bolso também sai da sobra
   const pf = (state.gastos[addMesKey(key,-1)]||{}).fechamento;
   const ini = f.saldoIni!=null ? Number(f.saldoIni) : (pf && pf.saldoFim!=null ? Number(pf.saldoFim) : null);
   const fim = f.saldoFim!=null ? Number(f.saldoFim) : null;
@@ -1908,7 +2079,8 @@ function renderGastos(){
   document.getElementById('mRenda').textContent = brl(totalRenda);
   document.getElementById('mPago').textContent = brl(totalPago);
   document.getElementById('mFalta').textContent = brl(totalFalta);
-  document.getElementById('mSaldo').textContent = brl(totalRenda-totalPago);
+  const bolsoMes = bolsoGasto(key);
+  document.getElementById('mSaldo').textContent = brl(totalRenda-totalPago-(bolsoMes ? bolsoMes.total : 0));
   document.getElementById('mProgress').style.width = (totalGastos>0 ? Math.min(100,(totalPago/totalGastos)*100) : 0)+'%';
 
   document.getElementById('rendaCount').textContent = data.rendas.length;
@@ -1944,6 +2116,7 @@ function renderGastos(){
 
   renderHolerite();
   renderAReceber();
+  renderBolso();
   renderFechamento();
 
   const gl = document.getElementById('gastoList');
@@ -2314,7 +2487,8 @@ function renderDashboard(){
   document.getElementById('statRenda').textContent = brl(totalRenda);
   document.getElementById('statPago').textContent = brl(totalPago);
   document.getElementById('statFalta').textContent = brl(totalFalta);
-  document.getElementById('statSaldo').textContent = brl(totalRenda-totalPago);
+  const bolsoDash = bolsoGasto(key);
+  document.getElementById('statSaldo').textContent = brl(totalRenda-totalPago-(bolsoDash ? bolsoDash.total : 0));
 
   const totalCartoes = state.cartoes.reduce((s,c)=>s+Number(c.saldo||0),0);
   const totalOutras = state.outras.reduce((s,d)=>s+Math.max(0,Number(d.total||0)-Number(d.pago||0)),0);
@@ -2383,10 +2557,13 @@ function renderDashboard(){
   const entraP2 = rendasComData.filter(r=>diaDe(r.data)>=15).reduce((s,r)=>s+Number(r.valor||0),0);
   const contasP1 = despesasComVenc.filter(d=>diaDe(d.vencimento)<=14).reduce((s,d)=>s+Number(d.valor||0),0);
   const contasP2 = despesasComVenc.filter(d=>diaDe(d.vencimento)>=15).reduce((s,d)=>s+Number(d.valor||0),0);
-  const saldoP1 = entraP1 - contasP1;
-  const saldoP2 = entraP2 - contasP2;
+  const bgQ = bolsoGasto(key);
+  const bolsoP1 = bgQ ? bgQ.tx.filter(t=>diaDe(t.data)<=14).reduce((s,t)=>s+Number(t.valor||0),0) : 0;
+  const bolsoP2 = bgQ ? bgQ.tx.filter(t=>diaDe(t.data)>=15).reduce((s,t)=>s+Number(t.valor||0),0) : 0;
+  const saldoP1 = entraP1 - contasP1 - bolsoP1;
+  const saldoP2 = entraP2 - contasP2 - bolsoP2;
 
-  function quinzenaBloco(titulo, entra, contas, saldo){
+  function quinzenaBloco(titulo, entra, contas, saldo, bolso){
     const falta = saldo < 0;
     const cls = falta ? 'bad' : 'ok';
     return `
@@ -2395,6 +2572,7 @@ function renderDashboard(){
         <div class="q-status ${cls}">${falta?'Vai faltar dinheiro':'Dinheiro cobre as contas'}</div>
         <div class="q-row">Entra no período<span class="value">${brl(entra)}</span></div>
         <div class="q-row">Contas do período<span class="value">${brl(contas)}</span></div>
+        ${bolso>0 ? `<div class="q-row">Meu Bolso<span class="value">${brl(bolso)}</span></div>` : ''}
         <div class="q-result ${cls}"><span>${falta?'Falta no período':'Sobra no período'}</span><span class="value">${falta?'− ':'+ '}${brl(Math.abs(saldo))}</span></div>
       </div>`;
   }
@@ -2408,8 +2586,8 @@ function renderDashboard(){
   quinzenaSumEl.classList.toggle('income', !faltaTotal);
   qc.innerHTML =
     `<div class="q-grid">` +
-    quinzenaBloco(`01/${String(qm).padStart(2,'0')} a 14/${String(qm).padStart(2,'0')}`, entraP1, contasP1, saldoP1) +
-    quinzenaBloco(`15/${String(qm).padStart(2,'0')} a ${ultimoDia}/${String(qm).padStart(2,'0')}`, entraP2, contasP2, saldoP2) +
+    quinzenaBloco(`01/${String(qm).padStart(2,'0')} a 14/${String(qm).padStart(2,'0')}`, entraP1, contasP1, saldoP1, bolsoP1) +
+    quinzenaBloco(`15/${String(qm).padStart(2,'0')} a ${ultimoDia}/${String(qm).padStart(2,'0')}`, entraP2, contasP2, saldoP2, bolsoP2) +
     `</div>` +
     (semData ? `<p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:12px 0 0;">${semData} lançamento(s) sem data não ${semData===1?'entrou':'entraram'} nessa conta — edite e adicione a data para incluir.</p>` : '');
 
@@ -2738,8 +2916,12 @@ function wireCloudSync(){
       aplicarPacoteDaUrl();   // pacote vindo por link: só depois de ter os dados da nuvem
       aplicarCaixa();         // pacote enviado pelo Nexo (caixa de entrada)
       if(window.CloudSync.ouvirFiado){
-        window.CloudSync.ouvirFiado(user.uid, c=>{ arNuvem = c; arErro = ''; renderAReceber(); },
+        window.CloudSync.ouvirFiado(user.uid, c=>{ arNuvem = c; arErro = ''; aoMudarAReceber(); },
           err=>{ arErro = err && err.code==='permission-denied' ? 'Sem permissão para ler o A Receber (regra de fiado_usuarios no Firestore).' : 'Não consegui ler o A Receber agora.'; renderAReceber(); });
+      }
+      if(window.CloudSync.ouvirBolso){
+        window.CloudSync.ouvirBolso(user.uid, r=>{ bolsoNuvem = r; bolsoErro = ''; renderGastos(); renderDashboard(); },
+          err=>{ bolsoErro = err && err.code==='permission-denied' ? 'Sem permissão para ler o Meu Bolso (regra de meubolso_usuarios no Firestore).' : 'Não consegui ler o Meu Bolso agora.'; renderBolso(); });
       }
       if(window.CloudSync.ouvirHolerite){
         window.CloudSync.ouvirHolerite(user.uid, r=>{ holeriteResumo = r; holeriteErro = ''; renderHolerite(); },
@@ -2750,6 +2932,7 @@ function wireCloudSync(){
     } else {
       currentUser = null;
       holeriteResumo = null; holeriteErro = '';
+      bolsoNuvem = null; bolsoErro = '';
       renderHolerite();
       showLoggedOut();
     }
