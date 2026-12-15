@@ -660,6 +660,9 @@ h2.section-title .material-symbols-outlined{font-size:19px;color:var(--accent-in
 /* número principal */
 .dash-hero{background:var(--accent) !important;color:#fff;margin:0 0 14px !important;border-radius:22px !important;padding:16px 18px 18px;gap:14px;}
 .dash-hero.all-paid{background:var(--blue-ink) !important;}
+.dash-hero.all-paid.neg{background:#9b2c2c !important;}
+.topbar.all-paid.neg{background:#9b2c2c !important;}
+.topbar.all-paid.neg .brand .mark{background:#7a2020 !important;}
 .hero-month{background:rgba(255,255,255,.15);}
 .hero-month button{background:rgba(255,255,255,.16);width:44px;height:44px;}
 .hero-saldo small{color:rgba(255,255,255,.85);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;}
@@ -2104,6 +2107,7 @@ function renderGastos(){
   // Cabeçalho fica azul quando todas as contas do mês já estão pagas
   const todasPagas = data.despesas.length>0 && totalFalta===0;
   document.querySelector('.topbar').classList.toggle('all-paid', todasPagas);
+  document.querySelector('.topbar').classList.toggle('neg', todasPagas && (totalRenda-totalPago-(bolsoMes ? bolsoMes.total : 0)) < 0);
 
   const rl = document.getElementById('rendaList');
   rl.innerHTML='';
@@ -2545,6 +2549,7 @@ function renderDashboard(){
   }).join('') : '<div class="prox-vazio">Nenhuma conta pendente neste mês.</div>';
   // Hero fica azul quando todas as contas do mês estão pagas (igual ao cabeçalho)
   document.getElementById('dashHero').classList.toggle('all-paid', data.despesas.length>0 && totalFalta===0);
+  document.getElementById('dashHero').classList.toggle('neg', data.despesas.length>0 && totalFalta===0 && (totalRenda-totalPago-(bolsoDash ? bolsoDash.total : 0)) < 0);
 
   const catMap = {};
   data.despesas.forEach(d=>{ catMap[d.categoria||'Outros'] = (catMap[d.categoria||'Outros']||0)+Number(d.valor||0); });
