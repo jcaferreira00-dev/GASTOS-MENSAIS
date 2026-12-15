@@ -943,6 +943,9 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="details-body" id="dashCategoriaCard"></div>
       </details>
 
+      <!-- Dívidas e cartões saíram do Resumo (15/12/2026): o total aparece no Patrimônio; o cadastro continua na guia Dívidas.
+           O bloco fica escondido só porque o código do Resumo ainda preenche estes campos. -->
+      <div hidden>
       <h2 class="section-title"><span class="material-symbols-outlined">account_balance_wallet</span>Dívidas</h2>
       <div class="card debt-total" data-go="tab:dividas">
         <div style="display:flex;align-items:center;gap:10px;">
@@ -956,6 +959,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
       </div>
       <div id="dashCartoesCard" data-go="tab:dividas"></div>
       <div id="dashOutrasCard" data-go="tab:dividas"></div>
+      </div>
       </div></div>
     </section>
 
