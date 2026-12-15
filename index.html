@@ -243,6 +243,8 @@
   .hol-cell .ar-btn .material-symbols-outlined{font-size:16px;}
   .hol-cell .ar-btn:active{opacity:.7;}
   .hol-card .btn.ghost-ar{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  [data-go]{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  [data-go]:active{opacity:.75;}
   .bolso-nota{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--ink-soft);}
   /* Fechamento do mês */
   .fech-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
@@ -898,7 +900,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
           <span class="label month-stack"><span id="dashMonthLabel">—</span><small class="periodo" id="dashPeriodo"></small></span>
           <button type="button" id="dashNextMonth" aria-label="Próximo mês"><span class="material-symbols-outlined">chevron_right</span></button>
         </div>
-        <div class="hero-saldo">
+        <div class="hero-saldo" data-go="gastos">
           <small>Saldo disponível</small>
           <div class="value" id="statSaldo">R$ 0,00</div>
         </div>
@@ -907,9 +909,9 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
           <div class="hero-bar"><div class="p" id="dashBarPago" style="width:0%"></div><div class="f" id="dashBarFalta" style="width:0%"></div></div>
         </div>
         <div class="hero-minis">
-          <div class="hero-mini"><label>Renda do mês</label><div class="value" id="statRenda">R$ 0,00</div></div>
-          <div class="hero-mini"><label><i style="background:#4cc47e;"></i>Já pago</label><div class="value" id="statPago">R$ 0,00</div></div>
-          <div class="hero-mini"><label><i style="background:#f7c948;"></i>Falta pagar</label><div class="value" id="statFalta">R$ 0,00</div></div>
+          <div class="hero-mini" data-go="renda"><label>Renda do mês</label><div class="value" id="statRenda">R$ 0,00</div></div>
+          <div class="hero-mini" data-go="filtro:pago"><label><i style="background:#4cc47e;"></i>Já pago</label><div class="value" id="statPago">R$ 0,00</div></div>
+          <div class="hero-mini" data-go="filtro:falta"><label><i style="background:#f7c948;"></i>Falta pagar</label><div class="value" id="statFalta">R$ 0,00</div></div>
         </div>
       </div>
 
@@ -938,7 +940,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
       </details>
 
       <h2 class="section-title"><span class="material-symbols-outlined">account_balance_wallet</span>Dívidas</h2>
-      <div class="card debt-total">
+      <div class="card debt-total" data-go="tab:dividas">
         <div style="display:flex;align-items:center;gap:10px;">
           <span class="material-symbols-outlined" style="color:var(--red-500);">account_balance_wallet</span>
           <div>
@@ -948,8 +950,8 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         </div>
         <div class="value" id="statDividas" style="font-family:var(--font-mono);font-weight:700;font-size:17px;">R$ 0,00</div>
       </div>
-      <div id="dashCartoesCard"></div>
-      <div id="dashOutrasCard"></div>
+      <div id="dashCartoesCard" data-go="tab:dividas"></div>
+      <div id="dashOutrasCard" data-go="tab:dividas"></div>
       </div></div>
     </section>
 
@@ -1435,6 +1437,17 @@ document.querySelectorAll('.bs[data-filtro]').forEach(btn=>{
     det.open = true;
     det.scrollIntoView({behavior:'smooth', block:'start'});
   });
+});
+// Dashboard interativo: toque num número e abre a lista de onde ele vem (data-go nos blocos)
+document.getElementById('tab-dashboard').addEventListener('click', e=>{
+  const el = e.target.closest('[data-go]'); if(!el) return;
+  const go = el.dataset.go;
+  if(go.startsWith('tab:')){ gastoFiltro = null; setTab(go.slice(4)); window.scrollTo({top:0}); return; }
+  gastoFiltro = go==='gastos' || go==='renda' || go==='lista' ? null : go.startsWith('filtro:') ? go.slice(7) : go;
+  setTab('gastos'); renderGastos();
+  if(go==='gastos'){ window.scrollTo({top:0}); return; }
+  const det = document.getElementById(go==='renda' ? 'detRenda' : 'detGastos');
+  det.open = true; det.scrollIntoView({behavior:'smooth', block:'start'});
 });
 document.getElementById('proxVer').addEventListener('click', ()=>{ setTab('gastos'); const det=document.getElementById('detGastos'); det.open=true; det.scrollIntoView({behavior:'smooth',block:'start'}); });
 document.getElementById('gastoFiltroLimpar').addEventListener('click', ()=>{ gastoFiltro = null; renderGastos(); });
@@ -2134,9 +2147,20 @@ function renderGastos(){
   });
   const FILTRO_NOMES = { atrasado:['atrasada','atrasadas'], pendente:['pendente','pendentes'], pago:['paga','pagas'] };
   const chip = document.getElementById('gastoFiltroChip');
-  const listaVisivel = gastoFiltro ? despesasOrdenadas.filter(i=>situacaoConta(i)===gastoFiltro) : despesasOrdenadas;
+  const passaFiltro = i=>{
+    if(!gastoFiltro) return true;
+    if(gastoFiltro==='falta') return i.status!=='pago';
+    if(gastoFiltro==='q1' || gastoFiltro==='q2'){ if(!i.vencimento) return false; const d = Number(i.vencimento.slice(8,10)); return gastoFiltro==='q1' ? d<=14 : d>=15; }
+    if(gastoFiltro.startsWith('cat:')) return (i.categoria||'Outros')===gastoFiltro.slice(4);
+    return situacaoConta(i)===gastoFiltro;
+  };
+  const listaVisivel = despesasOrdenadas.filter(passaFiltro);
   chip.style.display = gastoFiltro ? 'flex' : 'none';
-  if(gastoFiltro) document.getElementById('gastoFiltroLabel').textContent = `Mostrando: ${listaVisivel.length} ${FILTRO_NOMES[gastoFiltro][listaVisivel.length===1?0:1]}`;
+  if(gastoFiltro){
+    const n = listaVisivel.length;
+    const txt = gastoFiltro==='falta' ? 'em aberto' : gastoFiltro==='q1' ? 'com vencimento de 01 a 14' : gastoFiltro==='q2' ? 'com vencimento de 15 ao fim' : gastoFiltro.startsWith('cat:') ? 'em '+gastoFiltro.slice(4) : null;
+    document.getElementById('gastoFiltroLabel').textContent = txt ? `Mostrando: ${n} ${n===1?'conta':'contas'} ${txt}` : `Mostrando: ${n} ${FILTRO_NOMES[gastoFiltro][n===1?0:1]}`;
+  }
   listaVisivel.forEach(item=>{
     gl.appendChild(renderLedgerItem(item,'expense',
       async ()=>{ if(!(await confirmar(`Excluir a conta "${item.desc}"?`))) return; data.despesas = data.despesas.filter(x=>x.id!==item.id); if(item.dividaId){ pagamentoDivida(item, false); data.semFixas = (data.semFixas||[]).concat(item.dividaId); } lockMonth(key); save(); renderGastos(); renderOutras(); renderDashboard(); },
@@ -2515,7 +2539,7 @@ function renderDashboard(){
   const proxCard = document.getElementById('proxCard');
   proxCard.innerHTML = prox.length ? prox.map(({d,s})=>{
     const venc = d.vencimento ? 'vence '+d.vencimento.slice(8,10)+'/'+d.vencimento.slice(5,7) : 'sem vencimento';
-    return `<div class="prox-row"><span class="av"><span class="material-symbols-outlined">${CAT_ICONES[d.categoria]||'category'}</span></span>
+    return `<div class="prox-row" data-go="lista"><span class="av"><span class="material-symbols-outlined">${CAT_ICONES[d.categoria]||'category'}</span></span>
       <span class="tx"><b>${escapeHtml(d.desc)}</b><small>${escapeHtml(d.categoria||'Outros')} · ${venc}</small></span>
       <span class="vl"><b class="value">${brl(d.valor)}</b><span class="tg ${s}">${s==='atrasado'?'Atrasada':'Pendente'}</span></span></div>`;
   }).join('') : '<div class="prox-vazio">Nenhuma conta pendente neste mês.</div>';
@@ -2534,7 +2558,7 @@ function renderDashboard(){
     catCard.innerHTML = catEntries.map(([cat,val])=>{
       const pctCat = totalGastos>0 ? Math.round(val/totalGastos*100) : 0;
       return `
-      <div class="cat-row">
+      <div class="cat-row" data-go="cat:${escapeHtml(cat)}">
         <span class="cat-ic"><span class="material-symbols-outlined">${CAT_ICONES[cat]||'category'}</span></span>
         <div class="cat-main">
           <div class="cat-top bar-row-top"><span>${escapeHtml(cat)}</span><b>${brl(val)}</b></div>
@@ -2563,11 +2587,11 @@ function renderDashboard(){
   const saldoP1 = entraP1 - contasP1 - bolsoP1;
   const saldoP2 = entraP2 - contasP2 - bolsoP2;
 
-  function quinzenaBloco(titulo, entra, contas, saldo, bolso){
+  function quinzenaBloco(titulo, entra, contas, saldo, bolso, qid){
     const falta = saldo < 0;
     const cls = falta ? 'bad' : 'ok';
     return `
-      <div class="q-tile">
+      <div class="q-tile" data-go="${qid}">
         <div class="q-head"><span>${titulo}</span><span class="q-badge ${cls}"><span class="material-symbols-outlined">${falta?'priority_high':'check'}</span></span></div>
         <div class="q-status ${cls}">${falta?'Vai faltar dinheiro':'Dinheiro cobre as contas'}</div>
         <div class="q-row">Entra no período<span class="value">${brl(entra)}</span></div>
@@ -2586,8 +2610,8 @@ function renderDashboard(){
   quinzenaSumEl.classList.toggle('income', !faltaTotal);
   qc.innerHTML =
     `<div class="q-grid">` +
-    quinzenaBloco(`01/${String(qm).padStart(2,'0')} a 14/${String(qm).padStart(2,'0')}`, entraP1, contasP1, saldoP1, bolsoP1) +
-    quinzenaBloco(`15/${String(qm).padStart(2,'0')} a ${ultimoDia}/${String(qm).padStart(2,'0')}`, entraP2, contasP2, saldoP2, bolsoP2) +
+    quinzenaBloco(`01/${String(qm).padStart(2,'0')} a 14/${String(qm).padStart(2,'0')}`, entraP1, contasP1, saldoP1, bolsoP1, 'q1') +
+    quinzenaBloco(`15/${String(qm).padStart(2,'0')} a ${ultimoDia}/${String(qm).padStart(2,'0')}`, entraP2, contasP2, saldoP2, bolsoP2, 'q2') +
     `</div>` +
     (semData ? `<p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:12px 0 0;">${semData} lançamento(s) sem data não ${semData===1?'entrou':'entraram'} nessa conta — edite e adicione a data para incluir.</p>` : '');
 
