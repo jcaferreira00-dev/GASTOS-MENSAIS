@@ -906,6 +906,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="hero-saldo" data-go="gastos">
           <small>Saldo disponível</small>
           <div class="value" id="statSaldo">R$ 0,00</div>
+          <small id="statPrev" style="margin:6px 0 0;font-weight:600;text-transform:none;letter-spacing:0;font-size:12px;line-height:1.6;"></small>
           <small id="statSaldoAcum" style="display:none;margin:4px 0 0;font-weight:600;text-transform:none;letter-spacing:0;font-size:12px;"></small>
         </div>
         <div>
@@ -978,6 +979,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="stat warn"><div class="bar"></div><label>Falta pagar</label><div class="value" id="mFalta">R$ 0,00</div></div>
         <div class="stat info"><div class="bar"></div><label>Saldo disponível</label><div class="value" id="mSaldo">R$ 0,00</div></div>
       </div>
+      <div id="mPrevisao" style="margin:10px 0 0;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;line-height:1.6;text-align:center;"></div>
       <div class="progress-track" style="margin:12px 0 14px;" title="Quanto do total de contas já foi pago">
         <div class="progress-fill" id="mProgress" style="width:0%"></div>
       </div>
@@ -1848,6 +1850,22 @@ function saldoComAnterior(key, saldoMes){
     const pf = (state.gastos[addMesKey(key,-1)]||{}).fechamento; return pf && pf.saldoFim!=null ? Number(pf.saldoFim) : null; }catch(e){ return null; } })();
   return ini==null ? null : { ini, total: Math.round((ini+saldoMes)*100)/100 };
 }
+// Previsão do mês: renda − TODAS as contas (pagas e a pagar) − Meu Bolso. Responde "vai sobrar ou faltar?"
+// (o Saldo disponível é só o caixa de agora e parece sobrar num mês com contas ainda não pagas).
+function previsaoMes(key){
+  const d = getMonthData(key), diaDe = iso => Number(iso.split('-')[2]), bg = bolsoGasto(key), tx = bg ? bg.tx : [];
+  const soma = (l, f) => l.filter(f).reduce((s,i)=>s+Number(i.valor||0),0);
+  const R = d.rendas.filter(r=>r.data), D = d.despesas.filter(x=>x.vencimento);
+  const q1 = soma(R, r=>diaDe(r.data)<=14) - soma(D, x=>diaDe(x.vencimento)<=14) - soma(tx, t=>diaDe(t.data)<=14);
+  const q2 = soma(R, r=>diaDe(r.data)>=15) - soma(D, x=>diaDe(x.vencimento)>=15) - soma(tx, t=>diaDe(t.data)>=15);
+  const prevista = soma(d.rendas, ()=>true) - soma(d.despesas, ()=>true) - (bg ? bg.total : 0);
+  return { prevista: Math.round(prevista*100)/100, q1: Math.round(q1*100)/100, q2: Math.round(q2*100)/100 };
+}
+function fmtSinal(v){ return (v<0?'− ':'+ ')+brl(Math.abs(v)); }
+function linhaPrevisao(key, comCor){
+  const p = previsaoMes(key), cor = v => comCor ? `<b style="color:${v<0?'#ff9b9b':'#9be7b4'}">${fmtSinal(v)}</b>` : `<b style="color:${v<0?'var(--red-500)':'var(--green-600)'}">${fmtSinal(v)}</b>`;
+  return { p, html: `Sobra prevista do mês: ${cor(p.prevista)}<br>1ª quinzena ${cor(p.q1)} · 2ª quinzena ${cor(p.q2)}` };
+}
 function bolsoGasto(key){
   const d = bolsoDados(); if(!d) return null;
   const dia = Number(d.config && d.config.diaFechamento) || 1, [y,m] = key.split('-').map(Number);
@@ -2108,6 +2126,7 @@ function renderGastos(){
   document.getElementById('mFalta').textContent = brl(totalFalta);
   const bolsoMes = bolsoGasto(key);
   document.getElementById('mSaldo').textContent = brl(totalRenda-totalPago-(bolsoMes ? bolsoMes.total : 0));
+  document.getElementById('mPrevisao').innerHTML = linhaPrevisao(key, false).html;
   document.getElementById('mProgress').style.width = (totalGastos>0 ? Math.min(100,(totalPago/totalGastos)*100) : 0)+'%';
 
   document.getElementById('rendaCount').textContent = data.rendas.length;
@@ -2529,9 +2548,11 @@ function renderDashboard(){
   const bolsoDash = bolsoGasto(key);
   const saldoDash = totalRenda-totalPago-(bolsoDash ? bolsoDash.total : 0);
   document.getElementById('statSaldo').textContent = brl(saldoDash);
-  const acumDash = saldoComAnterior(key, saldoDash), elAcum = document.getElementById('statSaldoAcum');
+  const prevD = linhaPrevisao(key, true);
+  document.getElementById('statPrev').innerHTML = prevD.html;
+  const acumDash = saldoComAnterior(key, prevD.p.prevista), elAcum = document.getElementById('statSaldoAcum');
   elAcum.style.display = acumDash ? 'block' : 'none';
-  if(acumDash) elAcum.textContent = `Com o que veio do mês anterior (${brl(acumDash.ini)}): ${brl(acumDash.total)}`;
+  if(acumDash) elAcum.textContent = `Prevista com o que veio do mês anterior (${brl(acumDash.ini)}): ${brl(acumDash.total)}`;
 
   const totalCartoes = state.cartoes.reduce((s,c)=>s+Number(c.saldo||0),0);
   const totalOutras = state.outras.reduce((s,d)=>s+Math.max(0,Number(d.total||0)-Number(d.pago||0)),0);
