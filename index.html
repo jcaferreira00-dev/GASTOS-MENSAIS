@@ -906,6 +906,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="hero-saldo" data-go="gastos">
           <small>Saldo disponível</small>
           <div class="value" id="statSaldo">R$ 0,00</div>
+          <small id="statSaldoAcum" style="display:none;margin:4px 0 0;font-weight:600;text-transform:none;letter-spacing:0;font-size:12px;"></small>
         </div>
         <div>
           <div class="hero-progress-top"><span>Contas do mês já pagas</span><b id="donutPct">0%</b></div>
@@ -1837,6 +1838,12 @@ function bolsoDados(){
   const n = bolsoNuvem;
   return !local ? n : !n ? local : (Number(n.ts||0) >= Number(local.ts||0) ? n : local);
 }
+// Saldo do banco que veio do mês anterior (fechamento) somado ao saldo do mês; null se o mês anterior não foi fechado
+function saldoComAnterior(key, saldoMes){
+  const ini = (()=>{ try{ const f = (state.gastos[key]||{}).fechamento||{}; if(f.saldoIni!=null) return Number(f.saldoIni);
+    const pf = (state.gastos[addMesKey(key,-1)]||{}).fechamento; return pf && pf.saldoFim!=null ? Number(pf.saldoFim) : null; }catch(e){ return null; } })();
+  return ini==null ? null : { ini, total: Math.round((ini+saldoMes)*100)/100 };
+}
 function bolsoGasto(key){
   const d = bolsoDados(); if(!d) return null;
   const dia = Number(d.config && d.config.diaFechamento) || 1, [y,m] = key.split('-').map(Number);
@@ -2107,7 +2114,7 @@ function renderGastos(){
   // Cabeçalho fica azul quando todas as contas do mês já estão pagas
   const todasPagas = data.despesas.length>0 && totalFalta===0;
   document.querySelector('.topbar').classList.toggle('all-paid', todasPagas);
-  document.querySelector('.topbar').classList.toggle('neg', todasPagas && (totalRenda-totalPago-(bolsoMes ? bolsoMes.total : 0)) < 0);
+  document.querySelector('.topbar').classList.toggle('neg', todasPagas && (()=>{ const sm = totalRenda-totalPago-(bolsoMes ? bolsoMes.total : 0), a = saldoComAnterior(key, sm); return (a ? a.total : sm); })() < 0);
 
   const rl = document.getElementById('rendaList');
   rl.innerHTML='';
@@ -2516,7 +2523,11 @@ function renderDashboard(){
   document.getElementById('statPago').textContent = brl(totalPago);
   document.getElementById('statFalta').textContent = brl(totalFalta);
   const bolsoDash = bolsoGasto(key);
-  document.getElementById('statSaldo').textContent = brl(totalRenda-totalPago-(bolsoDash ? bolsoDash.total : 0));
+  const saldoDash = totalRenda-totalPago-(bolsoDash ? bolsoDash.total : 0);
+  document.getElementById('statSaldo').textContent = brl(saldoDash);
+  const acumDash = saldoComAnterior(key, saldoDash), elAcum = document.getElementById('statSaldoAcum');
+  elAcum.style.display = acumDash ? 'block' : 'none';
+  if(acumDash) elAcum.textContent = `Com o que veio do mês anterior (${brl(acumDash.ini)}): ${brl(acumDash.total)}`;
 
   const totalCartoes = state.cartoes.reduce((s,c)=>s+Number(c.saldo||0),0);
   const totalOutras = state.outras.reduce((s,d)=>s+Math.max(0,Number(d.total||0)-Number(d.pago||0)),0);
@@ -2549,7 +2560,7 @@ function renderDashboard(){
   }).join('') : '<div class="prox-vazio">Nenhuma conta pendente neste mês.</div>';
   // Hero fica azul quando todas as contas do mês estão pagas (igual ao cabeçalho)
   document.getElementById('dashHero').classList.toggle('all-paid', data.despesas.length>0 && totalFalta===0);
-  document.getElementById('dashHero').classList.toggle('neg', data.despesas.length>0 && totalFalta===0 && (totalRenda-totalPago-(bolsoDash ? bolsoDash.total : 0)) < 0);
+  document.getElementById('dashHero').classList.toggle('neg', data.despesas.length>0 && totalFalta===0 && (acumDash ? acumDash.total : saldoDash) < 0);
 
   const catMap = {};
   data.despesas.forEach(d=>{ catMap[d.categoria||'Outros'] = (catMap[d.categoria||'Outros']||0)+Number(d.valor||0); });
