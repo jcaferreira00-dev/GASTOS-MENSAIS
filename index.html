@@ -378,7 +378,7 @@
   .tabbar{
     position:fixed;left:0;right:0;bottom:0;z-index:40;
     background:var(--surface);border:1px solid var(--line);border-bottom:none;border-radius:22px 22px 0 0;
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;
     padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));
     box-shadow:0 -8px 24px -14px rgba(0,0,0,.35);
   }
@@ -860,6 +860,18 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
   #avisoToast{bottom:28px;}
 }
 </style>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style id="reforma">
+/* Reformulação (15/12/2026): visual sóbrio e denso — neutros frios, azul-marinho no destaque, IBM Plex. Só variáveis; verde/vermelho seguem como cor de situação. */
+:root{--font-display:'IBM Plex Sans',system-ui,sans-serif;--font-body:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace;}
+:root:not([data-theme="dark"]){--bg:#EEF0F3;--surface:#fff;--surface-2:#F4F6F8;--line:#DDE1E7;--ink:#151A22;--ink-soft:#5B6573;--hero:#1E3A5F;--hero-soft:#B9C8DC;--btn-primary:#1E3A5F;--radius:12px;--shadow:none;}
+[data-theme="dark"]{--hero:#1E3A5F;--hero-soft:#B9C8DC;--btn-primary:#3C6AA3;}
+#entradasBody{display:flex;flex-direction:column;gap:10px;}
+#entradasBody .hol-card{margin:0;}
+.fchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.fchip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+.fchip.on{background:var(--hero);border-color:var(--hero);color:#fff;}
+</style>
 </head>
 <body data-theme="light">
 <script src="portao.js" data-titulo="Contas" data-icone="icon-192.png"></script>
@@ -889,9 +901,8 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
   <nav class="sidenav" id="sidenav">
     <button data-tab="dashboard" class="active"><span class="material-symbols-outlined">space_dashboard</span>Resumo</button>
     <button data-tab="gastos"><span class="material-symbols-outlined">receipt_long</span>Gastos Mensais</button>
-    <button data-tab="cartao"><span class="material-symbols-outlined">credit_card</span>Cartão principal</button>
     <button data-tab="fechamento"><span class="material-symbols-outlined">account_balance</span>Fechamento</button>
-    <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span>Dívidas</button>
+    <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span>Cartões e dívidas</button>
   </nav>
 
   <main>
@@ -904,9 +915,10 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
           <button type="button" id="dashNextMonth" aria-label="Próximo mês"><span class="material-symbols-outlined">chevron_right</span></button>
         </div>
         <div class="hero-saldo" data-go="gastos">
-          <small>Saldo disponível</small>
-          <div class="value" id="statSaldo">R$ 0,00</div>
-          <small id="statPrev" style="margin:6px 0 0;font-weight:600;text-transform:none;letter-spacing:0;font-size:12px;line-height:1.6;"></small>
+          <small>Sobra prevista do mês</small>
+          <div class="value" id="statPrevBig">R$ 0,00</div>
+          <small style="margin:4px 0 0;font-weight:600;text-transform:none;letter-spacing:0;font-size:12px;">Renda − todas as contas − Meu Bolso · saldo de agora <span id="statSaldo">R$ 0,00</span></small>
+          <small id="statPrev" style="display:none"></small>
           <small id="statSaldoAcum" style="display:none;margin:4px 0 0;font-weight:600;text-transform:none;letter-spacing:0;font-size:12px;"></small>
         </div>
         <div>
@@ -921,7 +933,14 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
       </div>
 
       <div class="dcols"><div class="dcol">
-      <h2 class="section-title" style="margin-top:2px;"><span class="material-symbols-outlined">fact_check</span>Contas do mês</h2>
+      <h2 class="section-title" style="margin-top:2px;"><span class="material-symbols-outlined">event_repeat</span>Fluxo por quinzena</h2>
+      <details class="card collapsible" id="detQuinzena" open>
+        <summary><span class="material-symbols-outlined">event_repeat</span>Ver por quinzena<span class="count sum-badge" id="dashQuinzenaSum">R$ 0,00</span><span class="material-symbols-outlined chev">expand_more</span></summary>
+        <div class="details-body" id="dashQuinzenaCard"></div>
+      </details>
+
+
+      <h2 class="section-title"><span class="material-symbols-outlined">fact_check</span>Contas do mês</h2>
       <div class="bill-status">
         <button type="button" class="bs atrasado" data-filtro="atrasado"><span class="bs-top"><span class="material-symbols-outlined">error</span>Atrasadas</span><span class="bs-n" id="bsAtrasadoN">0</span><span class="value" id="bsAtrasadoV">R$ 0,00</span></button>
         <button type="button" class="bs pendente" data-filtro="pendente"><span class="bs-top"><span class="material-symbols-outlined">schedule</span>Pendentes</span><span class="bs-n" id="bsPendenteN">0</span><span class="value" id="bsPendenteV">R$ 0,00</span></button>
@@ -930,12 +949,6 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
 
       <h2 class="section-title prox-head"><span class="material-symbols-outlined">event_upcoming</span>Próximas contas<button type="button" class="ver" id="proxVer">Ver todas</button></h2>
       <div class="card prox-card" id="proxCard"></div>
-
-      <h2 class="section-title"><span class="material-symbols-outlined">event_repeat</span>Fluxo por quinzena</h2>
-      <details class="card collapsible" id="detQuinzena" open>
-        <summary><span class="material-symbols-outlined">event_repeat</span>Ver por quinzena<span class="count sum-badge" id="dashQuinzenaSum">R$ 0,00</span><span class="material-symbols-outlined chev">expand_more</span></summary>
-        <div class="details-body" id="dashQuinzenaCard"></div>
-      </details>
 
       </div><div class="dcol">
       <h2 class="section-title"><span class="material-symbols-outlined">bar_chart</span>Gastos por categoria</h2>
@@ -984,11 +997,18 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
         <div class="progress-fill" id="mProgress" style="width:0%"></div>
       </div>
 
+      <details class="card collapsible" id="detEntradas" open style="display:none">
+        <summary><span class="material-symbols-outlined">input</span><span class="sum-title">Entradas<span class="sum-extra"> dos outros apps</span></span><span class="material-symbols-outlined chev">expand_more</span></summary>
+        <div class="details-body" id="entradasBody">
+          <div id="holCard" class="hol-card" style="display:none"></div>
+          <div id="arCard" class="hol-card" style="display:none"></div>
+          <div id="bolsoCard" class="hol-card" style="display:none"></div>
+        </div>
+      </details>
+
       <details class="card collapsible" id="detRenda" open>
         <summary><span class="material-symbols-outlined">trending_up</span><span class="sum-title">Renda</span><span class="count" id="rendaCount">0</span><span class="count sum-badge income" id="rendaSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="rendaForm" aria-label="Adicionar renda"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body">
-          <div id="holCard" class="hol-card" style="display:none"></div>
-          <div id="arCard" class="hol-card" style="display:none"></div>
           <div id="rendaList" style="margin-top:12px;"></div>
           <div id="rendaEmpty" class="empty">
             <span class="material-symbols-outlined">payments</span>
@@ -1000,7 +1020,7 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
       <details class="card collapsible" id="detGastos" open>
         <summary><span class="material-symbols-outlined">trending_down</span><span class="sum-title">Gastos</span><span class="count" id="gastoCount">0</span><span class="count sum-badge expense" id="gastoSum">R$ 0,00</span><button type="button" class="sum-add" data-open-form="gastoForm" aria-label="Adicionar gasto"><span class="material-symbols-outlined">add</span></button><span class="material-symbols-outlined chev">expand_more</span></summary>
         <div class="details-body">
-          <div id="bolsoCard" class="hol-card" style="display:none;margin-bottom:12px;"></div>
+          <div class="fchips" id="gastoChips"></div>
           <div class="filtro-chip" id="gastoFiltroChip" style="display:none;"><span id="gastoFiltroLabel">Mostrando: atrasadas</span><button type="button" id="gastoFiltroLimpar" aria-label="Mostrar todas"><span class="material-symbols-outlined">close</span>Mostrar todas</button></div>
           <div id="gastoList" style="margin-top:12px;"></div>
           <div id="gastoEmpty" class="empty">
@@ -1030,12 +1050,10 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
     </section>
 
     <!-- ================= CARTÃO PRINCIPAL ================= -->
-    <section class="tab-panel" id="tab-cartao">
-      <div id="cpBox"></div>
-    </section>
 
     <!-- ================= DÍVIDAS ================= -->
     <section class="tab-panel" id="tab-dividas">
+      <div id="cpBox" style="margin-bottom:14px"></div>
       <div class="segmented" id="divSeg"></div>
 
       <!-- Cartões (só aparece se houver cartão cadastrado) -->
@@ -1072,9 +1090,8 @@ html .topbar.shrink .brand h1 + span{max-height:0 !important;opacity:0 !importan
 <nav class="tabbar">
   <button data-tab="dashboard" class="active"><span class="material-symbols-outlined">space_dashboard</span><span class="lbl">Resumo</span></button>
   <button data-tab="gastos"><span class="material-symbols-outlined">receipt_long</span><span class="lbl">Gastos</span></button>
-  <button data-tab="cartao"><span class="material-symbols-outlined">credit_card</span><span class="lbl">Cartão</span></button>
   <button data-tab="fechamento"><span class="material-symbols-outlined">account_balance</span><span class="lbl">Fechamento</span></button>
-  <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span><span class="lbl">Dívidas</span></button>
+  <button data-tab="dividas"><span class="material-symbols-outlined">account_balance_wallet</span><span class="lbl">Cartões e dívidas</span></button>
 </nav>
 
 <!-- ================= PAINEL: NOVO LANÇAMENTO ================= -->
@@ -1357,7 +1374,7 @@ function setTab(tab){
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p.id==='tab-'+tab));
   document.querySelectorAll('.sidenav button[data-tab], .tabbar button[data-tab]').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   if(tab==='dashboard') renderDashboard();
-  if(tab==='cartao') renderCartaoPrincipal();
+  if(tab==='dividas') renderCartaoPrincipal();
   if(tab==='fechamento') renderFechamento();
 }
 document.querySelectorAll('.sidenav button[data-tab], .tabbar button[data-tab]').forEach(b=>{
@@ -2164,6 +2181,7 @@ function renderGastos(){
   renderHolerite();
   renderAReceber();
   renderBolso();
+  document.getElementById('detEntradas').style.display = ['holCard','arCard','bolsoCard'].some(id=>document.getElementById(id).style.display==='block') ? '' : 'none';
   renderFechamento();
 
   const gl = document.getElementById('gastoList');
@@ -2189,6 +2207,13 @@ function renderGastos(){
     return situacaoConta(i)===gastoFiltro;
   };
   const listaVisivel = despesasOrdenadas.filter(passaFiltro);
+  // atalhos de filtro (Todas / Atrasadas / Pendentes / Pagas)
+  const cont = { atrasado:0, pendente:0, pago:0 }; data.despesas.forEach(i=>{ cont[situacaoConta(i)]++; });
+  const chipsEl = document.getElementById('gastoChips'); chipsEl.innerHTML = '';
+  [[null,'Todas',data.despesas.length],['atrasado','Atrasadas',cont.atrasado],['pendente','Pendentes',cont.pendente],['pago','Pagas',cont.pago]].forEach(([f,nome,n])=>{
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'+((gastoFiltro||null)===f ? ' on' : ''); b.textContent = nome+' · '+n;
+    b.addEventListener('click', ()=>{ gastoFiltro = f; renderGastos(); }); chipsEl.appendChild(b);
+  });
   chip.style.display = gastoFiltro ? 'flex' : 'none';
   if(gastoFiltro){
     const n = listaVisivel.length;
@@ -2549,7 +2574,7 @@ function renderDashboard(){
   const saldoDash = totalRenda-totalPago-(bolsoDash ? bolsoDash.total : 0);
   document.getElementById('statSaldo').textContent = brl(saldoDash);
   const prevD = linhaPrevisao(key, true);
-  document.getElementById('statPrev').innerHTML = prevD.html;
+  const pb = document.getElementById('statPrevBig'); pb.textContent = fmtSinal(prevD.p.prevista); pb.style.color = prevD.p.prevista < 0 ? '#ffb4b4' : '';
   const acumDash = saldoComAnterior(key, prevD.p.prevista), elAcum = document.getElementById('statSaldoAcum');
   elAcum.style.display = acumDash ? 'block' : 'none';
   if(acumDash) elAcum.textContent = `Prevista com o que veio do mês anterior (${brl(acumDash.ini)}): ${brl(acumDash.total)}`;
